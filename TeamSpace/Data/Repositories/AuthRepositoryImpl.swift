@@ -43,7 +43,7 @@ final class AuthRepositoryImpl: AuthRepository, @unchecked Sendable {
             body: AccountRequestRequestDTO(
                 email: form.email,
                 name: form.name,
-                dept: department.rawValue,
+                dept: department,
                 password: form.password,
                 major: form.major.nilIfEmpty,
                 cohort: form.cohort.nilIfEmpty,

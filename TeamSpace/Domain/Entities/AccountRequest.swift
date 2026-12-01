@@ -4,7 +4,8 @@ import Foundation
 struct AccountRequestForm: Equatable {
     var name: String = ""
     var email: String = ""
-    var department: Department?
+    /// 서버 공식 부서 이름 (`Department.official`)
+    var department: String?
     var password: String = ""
     /// 아래는 선택 입력 — 비워 두면 보내지 않아요.
     var major: String = ""
@@ -56,7 +57,7 @@ enum AccountRequestStatus: String, UnknownCaseDecodable {
 struct AccountRequestReceipt: Hashable {
     let name: String
     let email: String
-    let department: Department
+    let department: String
     let status: AccountRequestStatus
     let requestedAt: Date
 }

@@ -24,10 +24,14 @@ final class MemberAdminViewModel {
 
     let user: AuthUser
     private let useCase: MemberAdminUseCase
+    private let fetchDepartmentsUseCase: FetchDepartmentsUseCase
+    /// 부서 선택지 — `GET /departments` (못 받으면 서버 공식 목록)
+    private(set) var departmentOptions: [String] = Department.official
 
-    init(user: AuthUser, useCase: MemberAdminUseCase) {
+    init(user: AuthUser, useCase: MemberAdminUseCase, fetchDepartmentsUseCase: FetchDepartmentsUseCase) {
         self.user = user
         self.useCase = useCase
+        self.fetchDepartmentsUseCase = fetchDepartmentsUseCase
     }
 
     private var all: [ManagedMember] { state.value ?? [] }
@@ -57,11 +61,6 @@ final class MemberAdminViewModel {
         return parts.joined(separator: " · ")
     }
 
-    /// 지금 쓰는 부서 이름들 (서버 dept 는 자유 문자열이라 목록에서 모아요)
-    var departmentOptions: [String] {
-        Array(Set(all.map(\.department).filter { !$0.isEmpty })).sorted()
-    }
-
     var editingMember: ManagedMember? {
         editingMemberId.flatMap { id in all.first { $0.id == id } }
     }
@@ -75,6 +74,7 @@ final class MemberAdminViewModel {
 
     func load() async {
         if state.value == nil { state = .loading }
+        async let departments = fetchDepartmentsUseCase.execute()
         do {
             state = .loaded(try await useCase.fetch(user: user))
         } catch AppError.forbidden {
@@ -83,6 +83,7 @@ final class MemberAdminViewModel {
             AppLog.record(error, context: "member.admin.load")
             if state.value == nil { state = .failed(error) }
         }
+        departmentOptions = await departments
     }
 
     func changeRole(_ member: ManagedMember, to role: UserRole) async {

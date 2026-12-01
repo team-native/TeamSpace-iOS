@@ -103,7 +103,7 @@ extension Department {
     init(serverDept: String, roles: [UserRole] = []) {
         let text = serverDept.trimmingCharacters(in: .whitespaces).lowercased()
         switch text {
-        case "leader": self = .leader
+        case "leader", "founder": self = .leader
         case "nativeops", "ol", "운영": self = .nativeOps
         case "pmo", "pm", "pm / po", "pm/po": self = .pmo
         case "fa", "재무": self = .fa

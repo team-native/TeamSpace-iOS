@@ -33,7 +33,8 @@ final class ProjectComposeViewModel {
     }
 
     static let statuses: [ProjectRunStatus] = [.planned, .inProgress, .completed]
-    static let departments = Department.selectable.map(\.rawValue)
+    /// 프로젝트 `dept` 는 서버가 검증하지 않아 기존 조직 부서 그대로 써요.
+    static let departments = Department.allCases.filter { $0 != .unknown }.map(\.rawValue)
 
     /// 완료면 진행률은 100% 로 저장해요.
     var isProgressLocked: Bool { draft.status == .completed }

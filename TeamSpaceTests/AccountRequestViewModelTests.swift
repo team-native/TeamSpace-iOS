@@ -17,7 +17,7 @@ final class AccountRequestViewModelTests: XCTestCase {
         let viewModel = makeContainer().makeAccountRequestViewModel()
         viewModel.form.name = "옥물결"
         viewModel.form.email = "s26043@gsm.hs.kr"
-        viewModel.select(.design)
+        viewModel.select("Design & Client")
         viewModel.form.password = "abcd1234"
         return viewModel
     }
@@ -41,7 +41,7 @@ final class AccountRequestViewModelTests: XCTestCase {
         let receipt = await viewModel.submit()
 
         XCTAssertEqual(receipt?.name, "옥물결")
-        XCTAssertEqual(receipt?.department, .design)
+        XCTAssertEqual(receipt?.department, "Design & Client")
         XCTAssertEqual(receipt?.status, .reviewing)
     }
 
