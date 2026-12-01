@@ -126,6 +126,28 @@ final class ProfilePhotoTests: XCTestCase {
         XCTAssertNil(reloaded.profile?.photo, "저장하면 서버 사진도 지워져요")
     }
 
+    func testWorkspaceProfileCardShowsSavedPhoto() async throws {
+        let container = makeContainer()
+        let user = AuthUser(id: 1, name: "옥물결", roles: [.member])
+        let before = container.makeWorkspaceMenuViewModel(user: user)
+        await before.load()
+        XCTAssertNil(before.photo)
+
+        let edit = container.makeProfileEditViewModel()
+        await edit.load()
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 200)).image { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 200, height: 200))
+        }
+        edit.setAvatarImage(image.pngData())
+        await edit.save()
+        let saved = try XCTUnwrap(edit.profile?.photo)
+
+        let after = container.makeWorkspaceMenuViewModel(user: user)
+        await after.load()
+        XCTAssertEqual(after.photo, saved, "07-3 프로필 카드도 /me 사진을 보여줘요")
+    }
+
     func testBrokenImageShowsError() async {
         let viewModel = makeContainer().makeProfileEditViewModel()
         await viewModel.load()

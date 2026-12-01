@@ -13,6 +13,8 @@ struct WorkspaceHome: Equatable, Sendable {
     let projects: [WorkspaceProject]
     let schedules: [WorkspaceSchedule]
     let records: WorkspaceRecords
+    /// 내 프로필 사진 (`/me` 의 photo) — 07-3 프로필 카드
+    var photo: ProfilePhoto? = nil
 }
 
 /// 나의 To-do 요약

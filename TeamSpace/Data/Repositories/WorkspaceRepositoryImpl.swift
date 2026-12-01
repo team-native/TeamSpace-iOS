@@ -71,7 +71,8 @@ final class WorkspaceRepositoryImpl: WorkspaceRepository, @unchecked Sendable {
                 proposalCount: summaryValue.myProposals,
                 latestProposal: recordsValue.proposal,
                 inquiries: recordsValue.inquiries
-            )
+            ),
+            photo: ProfilePhoto(meValue.photo)
         )
     }
 
