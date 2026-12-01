@@ -4,11 +4,12 @@ import SwiftUI
 struct WorkspaceMenuProfileCard: View {
     let name: String
     let affiliation: String?
+    var photo: ProfilePhoto?
     let onEdit: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            AvatarView(size: 45)
+            AvatarView(size: 45, photo: photo)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text("\(name) 님")
                     .tsFont(.subheadline)

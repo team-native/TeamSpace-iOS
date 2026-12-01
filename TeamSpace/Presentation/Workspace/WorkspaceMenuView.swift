@@ -34,6 +34,7 @@ struct WorkspaceMenuView: View {
                 WorkspaceMenuProfileCard(
                     name: viewModel.user.name,
                     affiliation: viewModel.affiliation,
+                    photo: viewModel.photo,
                     onEdit: { onNavigate(.workspaceProfile) }
                 )
                 ReceivedApprovalCard(
