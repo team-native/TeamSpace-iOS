@@ -32,6 +32,8 @@ struct MockTransport: HTTPTransport {
     static let failingPassword = "wrong"
     /// FA 계정으로 로그인했을 때 받는 가짜 토큰
     static let faToken = "mock-fa-token"
+    /// `admin` 으로 시작하는 이메일로 로그인하면 받는 토큰 — `/users/me` 가 Admin 역할을 내려줘요.
+    static let adminToken = "mock-admin-token"
     /// 만료된 액세스 토큰 — 이 토큰으로 부르면 401, `/auth/refresh` 로 갱신하면 돼요.
     static let expiredAccessToken = "mock-expired-access-token"
     /// 만료된 리프레시 토큰 — `/auth/refresh` 가 401
@@ -125,10 +127,12 @@ struct MockTransport: HTTPTransport {
         if dto.password == Self.failingPassword {
             return try respond(request, status: 401, json: #"{"detail":"이메일 또는 비밀번호가 일치하지 않습니다."}"#)
         }
-        let isFA = dto.email.lowercased().hasPrefix("fa")
-        let token = isFA ? Self.faToken : "mock-access-token"
-        let refreshToken = isFA ? "mock-fa-refresh-token" : "mock-refresh-token"
-        let roles = isFA ? #"["FA"]"# : #"["Member"]"#
+        let email = dto.email.lowercased()
+        let isFA = email.hasPrefix("fa")
+        let isAdmin = email.hasPrefix("admin")
+        let token = isFA ? Self.faToken : (isAdmin ? Self.adminToken : "mock-access-token")
+        let refreshToken = isFA ? "mock-fa-refresh-token" : (isAdmin ? "mock-admin-refresh-token" : "mock-refresh-token")
+        let roles = isFA ? #"["FA"]"# : (isAdmin ? #"["Admin"]"# : #"["Member"]"#)
         // 서버(develop)처럼 공통 형식 없이 바로, user.id 는 문자열
         return try respond(request, status: 200, json: """
         {"accessToken":"\(token)","refreshToken":"\(refreshToken)","user":{"id":"1","name":"홍길동","roles":\(roles)}}
@@ -145,7 +149,8 @@ struct MockTransport: HTTPTransport {
             return try respond(request, status: 401, json: #"{"detail":"refresh token이 유효하지 않거나 만료되었습니다."}"#)
         }
         let isFA = dto.refreshToken.contains("fa")
-        let token = isFA ? Self.faToken : "mock-access-token"
+        let isAdmin = dto.refreshToken.contains("admin")
+        let token = isFA ? Self.faToken : (isAdmin ? Self.adminToken : "mock-access-token")
         return try respond(request, status: 200, json: """
         {"accessToken":"\(token)","refreshToken":"\(dto.refreshToken)"}
         """)
@@ -1129,8 +1134,9 @@ struct MockTransport: HTTPTransport {
             return try respond(request, status: 401, json: Self.unauthorizedDetail)
         }
         let isFA = authorization.contains(Self.faToken)
+        let isAdmin = authorization.contains(Self.adminToken)
         let department = isFA ? "FA" : "NativeOps"
-        let roles = isFA ? #"["FA"]"# : #"["Member","PM"]"#
+        let roles = isFA ? #"["FA"]"# : (isAdmin ? #"["Admin"]"# : #"["Member","PM"]"#)
         return try respond(request, status: 200, json: """
         {"id":1,"name":"홍길동","email":"s00000@gsm.hs.kr","department":"\(department)","roles":\(roles)}
         """)

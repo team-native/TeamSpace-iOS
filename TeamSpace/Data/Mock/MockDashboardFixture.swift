@@ -26,7 +26,7 @@ enum MockDashboardFixture {
                     "id": "41", "kind": "재무", "title": "10월 프로젝트 정산 기준 안내",
                     "createdAt": iso.string(from: later(-1)), "updatedAt": iso.string(from: later(-1))
                 ],
-                "schedule": ["id": "31", "title": "주간 팀 회의", "date": day(1), "time": "19:00", "place": "온라인"]
+                "schedule": ["id": "1", "title": "Book-on QA 점검", "date": day(7), "time": "15:00", "place": "온라인 · Discode"]
             ],
             "todos": [],
             "notifications": [[
@@ -36,8 +36,8 @@ enum MockDashboardFixture {
             ]],
             "approvals": [],
             "events": [
-                ["id": "31", "title": "주간 팀 회의", "date": day(1), "time": "19:00", "place": "온라인"],
-                ["id": "32", "title": "IoT 학과 홍보 홈페이지 납품", "date": day(12), "place": "내부 운영 플랫폼"]
+                ["id": "1", "title": "Book-on QA 점검", "date": day(7), "time": "15:00", "place": "온라인 · Discode"],
+                ["id": "2", "title": "Native 전체 회의", "date": day(8), "time": "14:00", "place": "4층 홈베이스"]
             ],
             "projects": [
                 [
