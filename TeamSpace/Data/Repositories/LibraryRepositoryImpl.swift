@@ -8,22 +8,27 @@ final class LibraryRepositoryImpl: LibraryRepository, @unchecked Sendable {
     }
 
     /// 최근 개정 배너는 `revised` 인 규칙 · 재무 문서 중 가장 최근 것이에요.
+    /// 서버 규정(`/rules`)도 운영 규칙으로 함께 보여줘요. 규정을 못 받으면 문서만 보여줘요.
     func fetchLibrary() async throws -> LibraryOverview {
+        async let rulesRequest = try? loader.fetchServerRules()
         let docs = try await loader.fetchDocs()
+        let rules = await rulesRequest ?? []
         let latest = docs
             .filter { $0.revised && $0.isRule }
             .max { $0.updatedAt < $1.updatedAt }
         return LibraryOverview(
-            documents: docs.map { $0.toLibraryDocument() },
+            documents: rules.map { $0.toLibraryDocument() } + docs.map { $0.toLibraryDocument() },
             latestRevision: latest.map { LibraryRevision(documentId: $0.slug, title: $0.title, effectiveAt: $0.effectiveAt) }
         )
     }
 
     func searchLibrary(keyword: String) async throws -> [LibraryDocument] {
+        async let rulesRequest = try? loader.fetchServerRules()
         let docs = try await loader.fetchDocs(query: [URLQueryItem(name: "q", value: keyword)])
-        return docs
+        let rules = (await rulesRequest ?? []).filter { $0.matches(keyword) }
+        return (rules.map { $0.toLibraryDocument(excerpt: $0.excerpt(for: keyword)) }
+            + docs.map { $0.toLibraryDocument(excerpt: $0.copy) })
             .sorted { $0.updatedAt > $1.updatedAt }
-            .map { $0.toLibraryDocument(excerpt: $0.copy) }
     }
 
     func fetchTemplate(id: String) async throws -> LibraryTemplate {

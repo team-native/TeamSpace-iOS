@@ -105,3 +105,11 @@ struct RuleDetail: Equatable, Sendable {
     var changedArticles: [RuleArticle] { articles.filter { $0.comparison != nil } }
     var unchangedArticles: [RuleArticle] { articles.filter { $0.comparison == nil } }
 }
+
+extension RuleSummary {
+    /// 서버 규정(`GET /rules`)에서 온 규칙 id 앞머리 — 문서함(`/docs`) slug 와 구분해요.
+    static let serverRulePrefix = "rule:"
+
+    /// 서버 규정은 앱에서 개정 · 읽음 기록 API 가 없어요. (개정은 서버 데이터로만)
+    static func isServerRule(id: String) -> Bool { id.hasPrefix(serverRulePrefix) }
+}

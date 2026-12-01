@@ -20,8 +20,8 @@ final class LibraryTests: XCTestCase {
 
         await viewModel.load()
 
-        XCTAssertEqual(LibraryFilter.allCases.map { viewModel.count(of: $0) }, [12, 4, 3, 3])
-        XCTAssertEqual(viewModel.countText, "12개의 문서")
+        XCTAssertEqual(LibraryFilter.allCases.map { viewModel.count(of: $0) }, [13, 5, 3, 3], "서버 규정(/rules) 1건이 운영 규칙에 더해져요")
+        XCTAssertEqual(viewModel.countText, "13개의 문서")
         XCTAssertEqual(viewModel.filteredDocuments.first?.title, "Native 프로젝트 운영 원칙", "최근 수정한 문서가 위로")
         XCTAssertEqual(viewModel.latestRevision?.title, "Native 프로젝트 운영 원칙")
         XCTAssertEqual(viewModel.latestRevision?.documentId, "project-principles")
