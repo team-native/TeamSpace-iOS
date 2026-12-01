@@ -949,7 +949,11 @@ extension DIContainer {
     }
 
     func makeMemberAdminViewModel(user: AuthUser) -> MemberAdminViewModel {
-        MemberAdminViewModel(user: user, useCase: MemberAdminUseCase(repository: memberAdminRepository))
+        MemberAdminViewModel(
+            user: user,
+            useCase: MemberAdminUseCase(repository: memberAdminRepository),
+            fetchDepartmentsUseCase: FetchDepartmentsUseCase(repository: DepartmentRepositoryImpl(client: apiClient))
+        )
     }
 
     func makeSignupRequestListViewModel(user: AuthUser) -> SignupRequestListViewModel {

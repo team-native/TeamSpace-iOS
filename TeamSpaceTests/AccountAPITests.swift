@@ -12,7 +12,7 @@ final class AccountAPITests: XCTestCase {
     }
 
     private var form: AccountRequestForm {
-        AccountRequestForm(name: "옥물결", email: "s26043@gsm.hs.kr", department: .design, password: "abcd1234")
+        AccountRequestForm(name: "옥물결", email: "s26043@gsm.hs.kr", department: "Design & Client", password: "abcd1234")
     }
 
     func testAccountRequestUsesSignupRequestsWithDept() async throws {
@@ -25,10 +25,10 @@ final class AccountAPITests: XCTestCase {
         XCTAssertEqual(request?.url?.deletingLastPathComponent().lastPathComponent, "auth")
         XCTAssertEqual(request?.httpMethod, "POST")
         let body = try XCTUnwrap(request?.httpBody.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
-        XCTAssertEqual(body, ["email": "s26043@gsm.hs.kr", "name": "옥물결", "dept": "Design", "password": "abcd1234"])
+        XCTAssertEqual(body, ["email": "s26043@gsm.hs.kr", "name": "옥물결", "dept": "Design & Client", "password": "abcd1234"])
         XCTAssertEqual(receipt.status, .reviewing, "PENDING 은 검토 중")
         XCTAssertEqual(receipt.name, "옥물결")
-        XCTAssertEqual(receipt.department, .design)
+        XCTAssertEqual(receipt.department, "Design & Client")
     }
 
     func testOptionalFieldsAreSentOnlyWhenFilled() async throws {

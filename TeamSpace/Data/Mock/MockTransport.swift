@@ -100,6 +100,10 @@ struct MockTransport: HTTPTransport {
             return try refresh(request)
         case ("GET", "me"):
             return try me(request)
+        case ("GET", "departments"):
+            let items = Department.official.map { ["name": $0] }
+            let data = try JSONSerialization.data(withJSONObject: ["code": 200, "message": "OK", "data": ["items": items]] as [String: Any])
+            return try respond(request, status: 200, json: String(decoding: data, as: UTF8.self))
         case ("GET", "home"):
             let isFA = request.value(forHTTPHeaderField: "Authorization")?.contains(Self.faToken) == true
             return try respond(request, status: 200, json: MockDashboardFixture.json(isFA: isFA))
@@ -1152,6 +1156,10 @@ struct MockTransport: HTTPTransport {
         }
         if dto.email.hasPrefix("taken@") {
             return try respond(request, status: 409, json: #"{"detail":"이미 등록된 이메일입니다."}"#)
+        }
+        // 서버 `validate_department_name` — 공식 부서 밖이면 422
+        guard Department.official.contains(where: { $0.caseInsensitiveCompare(dto.dept) == .orderedSame }) else {
+            return try respond(request, status: 422, json: #"{"detail":"공식 부서 목록에 없는 부서입니다."}"#)
         }
         return try respond(request, status: 202, json: #"{"id":"\#(signupStore.create(dto))","status":"PENDING"}"#)
     }

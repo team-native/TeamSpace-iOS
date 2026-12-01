@@ -22,8 +22,9 @@ final class AccountRequestViewModel {
         self.requestAccountUseCase = requestAccountUseCase
     }
 
-    var departments: [Department] {
-        Department.selectable
+    /// 로그인 전이라 `GET /departments`(인증 필요) 대신 서버 공식 목록을 그대로 써요.
+    var departments: [String] {
+        Department.official
     }
 
     var isSubmitting: Bool {
@@ -59,7 +60,7 @@ final class AccountRequestViewModel {
         form.message = String(text.prefix(AccountRequestForm.messageLimit))
     }
 
-    func select(_ department: Department) {
+    func select(_ department: String) {
         form.department = department
         isDepartmentPickerPresented = false
         clearError()

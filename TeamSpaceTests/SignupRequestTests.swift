@@ -71,7 +71,7 @@ final class SignupRequestTests: XCTestCase {
     func testNewAccountRequestAppearsForAdmin() async throws {
         let container = makeContainer()
         let request = container.makeAccountRequestViewModel()
-        request.form = AccountRequestForm(name: "한서준", email: "s26030@gsm.hs.kr", department: .fa, password: "native2026")
+        request.form = AccountRequestForm(name: "한서준", email: "s26030@gsm.hs.kr", department: "FA", password: "native2026")
         _ = await request.submit()
 
         let viewModel = container.makeSignupRequestListViewModel(user: admin)

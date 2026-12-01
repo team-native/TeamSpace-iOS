@@ -29,7 +29,7 @@ struct AccountRequestResponseDTO: Decodable {
     }
 
     /// 서버는 접수 번호와 상태만 줘요. 완료 화면에 보여줄 이름 · 이메일 · 부서는 보낸 값으로 채워요.
-    func toEntity(form: AccountRequestForm, department: Department, requestedAt: Date = Date()) -> AccountRequestReceipt {
+    func toEntity(form: AccountRequestForm, department: String, requestedAt: Date = Date()) -> AccountRequestReceipt {
         AccountRequestReceipt(
             name: form.name,
             email: form.email,
