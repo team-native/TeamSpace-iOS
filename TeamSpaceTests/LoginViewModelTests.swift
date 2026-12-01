@@ -45,6 +45,22 @@ final class LoginViewModelTests: XCTestCase {
         XCTAssertEqual(tokenStorage.lastSavedAsPersistent, false, "로그인 상태 유지를 끄면 영구 저장하지 않아요")
     }
 
+    func testAdminEmailLogsInAsAdminInMock() async throws {
+        let viewModel = makeViewModel()
+        viewModel.email = "admin@native.team"
+        viewModel.password = "abcd1234"
+
+        let user = await viewModel.login()
+
+        XCTAssertEqual(user?.roles, [.admin])
+        XCTAssertEqual(user?.can(.moderatePosts), true)
+        XCTAssertEqual(tokenStorage.load()?.accessToken, MockTransport.adminToken)
+
+        let client = APIClient(baseURL: MockTransport.baseURL, transport: MockTransport(latencyNanoseconds: 0), tokenStorage: tokenStorage)
+        let me = try await AuthRepositoryImpl(client: client).fetchMe()
+        XCTAssertEqual(me.roles, [.admin], "자동 로그인(/users/me)에서도 Admin 이 유지돼요")
+    }
+
     func testWrongPasswordShowsCredentialError() async {
         let viewModel = makeViewModel()
         viewModel.email = "s26043@gsm.hs.kr"

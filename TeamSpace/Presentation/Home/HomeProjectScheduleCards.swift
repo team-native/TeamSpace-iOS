@@ -44,6 +44,9 @@ struct HomeProjectCard: View {
 /// 02-1 주요 일정 카드
 struct HomeScheduleCard: View {
     let schedules: [ScheduleItem]
+    /// 일정 줄 — 07-8 일정 상세
+    let onOpen: (ScheduleItem) -> Void
+    /// "캘린더" — 07-7 일정
     let onShowCalendar: () -> Void
 
     var body: some View {
@@ -52,7 +55,7 @@ struct HomeScheduleCard: View {
                 .padding(.vertical, Spacing.sm)
             ForEach(Array(schedules.enumerated()), id: \.element.id) { index, schedule in
                 if index > 0 { TSDivider() }
-                ScheduleRow(schedule: schedule, isFirst: index == 0, action: onShowCalendar)
+                ScheduleRow(schedule: schedule, isFirst: index == 0) { onOpen(schedule) }
             }
         }
         .padding(.horizontal, Spacing.card)
