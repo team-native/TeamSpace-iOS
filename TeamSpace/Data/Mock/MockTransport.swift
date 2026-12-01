@@ -261,6 +261,9 @@ struct MockTransport: HTTPTransport {
         if components.first == "docs" {
             return try docRoute(request, components: components)
         }
+        if components.first == "rules", request.httpMethod == "GET" {
+            return try ruleRoute(request, components: components)
+        }
         if components.first == "uploads", request.httpMethod == "POST" {
             return try upload(request)
         }
@@ -500,6 +503,23 @@ struct MockTransport: HTTPTransport {
     }
 
     /// 06 문서함 · 09 규칙 — /docs/~ (slug 문자열 id)
+    /// GET /rules · /rules/{id} — 서버 `rules.json` 형식 (구성원 활동 및 운영 기준)
+    private func ruleRoute(_ request: URLRequest, components: [String]) throws -> (Data, HTTPURLResponse) {
+        let rule = MockRuleFixture.memberRule
+        func encoded(_ value: Any) throws -> String {
+            let data = try JSONSerialization.data(withJSONObject: ["code": 200, "message": "조회 성공", "data": value] as [String: Any])
+            return String(decoding: data, as: UTF8.self)
+        }
+        switch components.count {
+        case 1:
+            return try respond(request, status: 200, json: encoded(["list": [rule], "totalCount": 1, "categories": ["Member"]]))
+        case 2 where components[1] == "\(rule["id"] ?? "")":
+            return try respond(request, status: 200, json: encoded(rule))
+        default:
+            return try respond(request, status: 404, json: #"{"detail":"요청한 정보를 찾을 수 없습니다."}"#)
+        }
+    }
+
     private func docRoute(_ request: URLRequest, components: [String]) throws -> (Data, HTTPURLResponse)? {
         let notFound = #"{"detail":"문서를 찾을 수 없습니다."}"#
         let slug = components.count > 1 ? components[1] : ""

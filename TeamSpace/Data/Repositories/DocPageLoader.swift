@@ -18,6 +18,17 @@ struct DocPageLoader {
         return docs
     }
 
+    /// GET /rules — 서버 규정(구성원 운영 기준 등). 문서함 문서와 따로 있어요.
+    func fetchServerRules() async throws -> [ServerRuleDTO] {
+        try await request(Endpoint(method: .get, path: "rules"), as: ServerRuleListDTO.self).list
+    }
+
+    /// GET /rules/{id} — `rule:{id}` 의 숫자 부분
+    func fetchServerRule(slug: String) async throws -> ServerRuleDTO {
+        let id = String(slug.dropFirst(RuleSummary.serverRulePrefix.count))
+        return try await request(Endpoint(method: .get, path: "rules/\(id)"), as: ServerRuleDTO.self)
+    }
+
     func request<Response: Decodable>(_ endpoint: Endpoint, as type: Response.Type) async throws -> Response {
         do {
             return try await client.request(endpoint, as: type)

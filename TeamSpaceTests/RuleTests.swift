@@ -28,8 +28,8 @@ final class RuleTests: XCTestCase {
         XCTAssertEqual(viewModel.urgentRule?.id, "project-principles", "읽음 확인 안 한 중요 개정")
         XCTAssertEqual(
             viewModel.rules.map(\.id),
-            ["project-principles", "meeting-principles", "outsourcing-pool", "operating-expenses", "onboarding", "card-receipts", "security-accounts"],
-            "중요 개정 → 시행 예정 → 최근 개정순 (규칙 · 재무 문서)"
+            ["project-principles", "meeting-principles", "outsourcing-pool", "operating-expenses", "onboarding", "card-receipts", "security-accounts", "rule:1"],
+            "중요 개정 → 시행 예정 → 최근 개정순 (규칙 · 재무 문서 · 서버 규정)"
         )
         XCTAssertEqual(viewModel.urgentRule?.status, .scheduled)
     }

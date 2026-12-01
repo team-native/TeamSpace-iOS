@@ -224,7 +224,12 @@ struct AppRouteView: View {
     private var ruleScreen: some View {
         switch route {
         case .ruleDetail(let id):
-            RuleDetailView(viewModel: container.makeRuleDetailViewModel(ruleId: id), canEdit: user.can(.manageDocs), onNavigate: onNavigate)
+            // 서버 규정(`/rules`)은 앱에서 개정할 API 가 없어요.
+            RuleDetailView(
+                viewModel: container.makeRuleDetailViewModel(ruleId: id),
+                canEdit: user.can(.manageDocs) && !RuleSummary.isServerRule(id: id),
+                onNavigate: onNavigate
+            )
         case .ruleCompose:
             RuleComposeView(viewModel: container.makeRuleComposeViewModel(user: user))
         case .ruleEdit(let id):
