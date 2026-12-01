@@ -29,14 +29,18 @@ final class ApprovalDetailViewModel {
     private let decideApprovalUseCase: DecideApprovalUseCase
     private let addApprovalCommentUseCase: AddApprovalCommentUseCase
     private let withdrawApprovalUseCase: WithdrawApprovalUseCase
+    /// 첨부 내려받기 · 미리보기
+    let attachmentDownloader: AttachmentDownloadViewModel?
 
     init(
         documentId: Int,
         fetchApprovalDetailUseCase: FetchApprovalDetailUseCase,
         decideApprovalUseCase: DecideApprovalUseCase,
         addApprovalCommentUseCase: AddApprovalCommentUseCase,
-        withdrawApprovalUseCase: WithdrawApprovalUseCase
+        withdrawApprovalUseCase: WithdrawApprovalUseCase,
+        attachmentDownloader: AttachmentDownloadViewModel? = nil
     ) {
+        self.attachmentDownloader = attachmentDownloader
         self.documentId = documentId
         self.fetchApprovalDetailUseCase = fetchApprovalDetailUseCase
         self.decideApprovalUseCase = decideApprovalUseCase
@@ -77,11 +81,11 @@ final class ApprovalDetailViewModel {
     }
 
     private func decide(_ decision: ApprovalDecision, comment: String) async {
-        guard let approvalId = detail?.myApprovalId, !isProcessing else { return }
+        guard detail?.myApprovalId != nil, !isProcessing else { return }
         isProcessing = true
         defer { isProcessing = false }
         do {
-            _ = try await decideApprovalUseCase.execute(approvalId: approvalId, decision: decision, comment: comment)
+            _ = try await decideApprovalUseCase.execute(documentId: documentId, decision: decision, comment: comment)
             commentDraft = ""
             rejectReason = ""
             dialog = .completed(decision)

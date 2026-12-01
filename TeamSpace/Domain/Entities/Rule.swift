@@ -23,7 +23,8 @@ enum RuleStatus: String, UnknownCaseDecodable, Encodable, Hashable, Sendable {
 
 /// 09-1 규칙 목록 한 건
 struct RuleSummary: Equatable, Identifiable, Sendable {
-    let id: Int
+    /// 문서함 slug 와 같아요.
+    let id: String
     let title: String
     let category: RuleCategory
     /// 담당 부서
@@ -39,7 +40,7 @@ struct RuleSummary: Equatable, Identifiable, Sendable {
     var isAcknowledged: Bool
     /// 이번 개정 요약 (예: "검토 기한 3주 → 2주")
     let changeSummary: String?
-    let revisionCount: Int
+    var revisionCount: Int
 
     /// 최근 30일 안에 개정됐는지
     func isRecentlyRevised(now: Date = Date()) -> Bool {
@@ -92,6 +93,9 @@ struct RuleDetail: Equatable, Sendable {
     var acknowledgedAt: Date?
     /// 09-3 변경 내역 — 최신 버전이 먼저
     var revisions: [RuleRevision] = []
+    /// 개정 화면을 채울 서버 원문 — 요약(copy) · 분류 글자(category)
+    var summaryText = ""
+    var categoryText = ""
 
     /// 09-4 "v1.2 → v1.3" 의 이전 버전
     var previousVersion: String? {
@@ -100,4 +104,12 @@ struct RuleDetail: Equatable, Sendable {
 
     var changedArticles: [RuleArticle] { articles.filter { $0.comparison != nil } }
     var unchangedArticles: [RuleArticle] { articles.filter { $0.comparison == nil } }
+}
+
+extension RuleSummary {
+    /// 서버 규정(`GET /rules`)에서 온 규칙 id 앞머리 — 문서함(`/docs`) slug 와 구분해요.
+    static let serverRulePrefix = "rule:"
+
+    /// 서버 규정은 앱에서 개정 · 읽음 기록 API 가 없어요. (개정은 서버 데이터로만)
+    static func isServerRule(id: String) -> Bool { id.hasPrefix(serverRulePrefix) }
 }

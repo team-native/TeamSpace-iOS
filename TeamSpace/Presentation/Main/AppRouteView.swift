@@ -18,27 +18,31 @@ struct AppRouteView: View {
         case .memberDirectory, .memberDetail:
             memberScreen
         case .financeContractLedger, .financeContractDetail, .financeMonthlyFlow, .financeComposition,
-             .financeAccess, .financeProjectAmounts:
+             .financeAccess, .financeProjectAmounts, .receiptCompose, .receiptEdit,
+             .contractInfoEdit:
             financeScreen
-        case .approvalDetail, .approvalCompose, .approvalResume, .librarySearch, .templateDetail, .templateCompose:
+        case .approvalDetail, .approvalCompose, .approvalEdit, .librarySearch, .templateDetail, .templateCompose:
             documentScreen
-        case .workspaceDashboard, .workspaceTodos, .workspaceDocuments, .workspaceDrafts, .workspaceProjects,
-             .workspaceSchedules, .workspaceScheduleDetail, .workspaceMyPosts, .workspaceMyProposals, .workspaceActivity:
+        case .workspaceDashboard, .workspaceTodos, .workspaceDocuments, .workspaceDrafts, .workspaceProjects, .workspaceProjectList,
+             .workspaceSchedules, .scheduleCompose, .scheduleEdit, .workspaceScheduleDetail, .workspaceMyPosts, .workspaceMyProposals, .workspaceActivity:
             workspaceScreen
-        case .workspaceProfile, .workspaceSettings, .workspacePermissions:
+        case .workspaceProfile, .workspaceSettings, .workspacePermissions, .passwordChange:
             accountScreen
-        case .projects, .projectDetail, .projectTimeline, .projectRecruitment, .myApplications, .applicantReview:
+        case .projects, .projectDetail, .projectCompose, .projectEdit, .projectOpenings, .projectTimeline, .projectRecruitment, .myApplications, .applicantReview:
             projectScreen
-        case .rules, .ruleDetail, .ruleComparison:
+        case .rules, .ruleDetail, .ruleComparison, .ruleCompose, .ruleEdit:
             ruleScreen
-        case .board, .boardSearch, .postDetail, .postCompose, .commentCompose:
+        case .board, .boardSearch, .postDetail, .postCompose, .postEdit, .commentCompose:
             boardScreen
-        case .notices, .noticeDetail, .noticeCompose:
+        case .notices, .noticeDetail, .noticeCompose, .noticeEdit:
             noticeScreen
-        case .myInquiries, .inquiryCompose, .inquiryDetail, .inquiryInbox, .inquiryReview:
+        case .myInquiries, .inquiryCompose, .inquiryDetail, .inquiryInbox, .reportList, .signupRequests, .memberAdmin, .financePermissions, .bankImports, .inquiryReview,
+             .financeSettings:
             inquiryScreen
         case .proposals, .proposalDetail, .proposalCompose:
             proposalScreen
+        case .integratedSearch:
+            IntegratedSearchView(viewModel: container.makeIntegratedSearchViewModel(), onNavigate: onNavigate)
         case .comingSoon(let title):
             ComingSoonView(title: title, showsBackButton: true)
         }
@@ -78,7 +82,17 @@ struct AppRouteView: View {
         let year = Calendar.current.component(.year, from: Date())
         switch route {
         case .financeContractDetail(let id):
-            ContractDetailView(viewModel: container.makeContractDetailViewModel(contractId: id), onNavigate: onNavigate)
+            ContractDetailView(
+                viewModel: container.makeContractDetailViewModel(contractId: id),
+                canEdit: user.can(.manageReceipts),
+                onNavigate: onNavigate
+            )
+        case .receiptCompose:
+            ReceiptComposeView(viewModel: container.makeReceiptComposeViewModel(user: user))
+        case .receiptEdit(let id):
+            ReceiptEditView(viewModel: container.makeContractDetailViewModel(contractId: id), container: container, user: user)
+        case .contractInfoEdit(let receiptId):
+            ContractInfoEditView(viewModel: container.makeContractDetailViewModel(contractId: receiptId), container: container, user: user)
         case .financeMonthlyFlow(let month):
             MonthlyFlowView(viewModel: container.makeMonthlyFlowViewModel(endMonth: month))
         case .financeComposition(let month):
@@ -91,7 +105,11 @@ struct AppRouteView: View {
                 onNavigate: onNavigate
             )
         default:
-            ContractLedgerView(viewModel: container.makeContractLedgerViewModel(year: year), onNavigate: onNavigate)
+            ContractLedgerView(
+                viewModel: container.makeContractLedgerViewModel(year: year),
+                canRegister: user.can(.manageReceipts),
+                onNavigate: onNavigate
+            )
         }
     }
 
@@ -101,8 +119,8 @@ struct AppRouteView: View {
         switch route {
         case .approvalDetail(let documentId):
             ApprovalDetailView(viewModel: container.makeApprovalDetailViewModel(documentId: documentId), onNavigate: onNavigate)
-        case .approvalResume(let kind, let title):
-            ApprovalComposeView(container: container, onNavigate: onNavigate, initialKind: kind, templateTitle: title)
+        case .approvalEdit(let documentId):
+            ApprovalEditView(viewModel: container.makeApprovalDetailViewModel(documentId: documentId), container: container, onNavigate: onNavigate)
         case .librarySearch:
             LibrarySearchView(viewModel: container.makeLibrarySearchViewModel(), onNavigate: onNavigate)
         case .templateDetail(let id):
@@ -134,9 +152,13 @@ struct AppRouteView: View {
         case .workspaceDrafts:
             DraftDocumentsView(viewModel: container.makeDraftDocumentsViewModel(), onNavigate: onNavigate)
         case .workspaceSchedules:
-            ScheduleCalendarView(viewModel: container.makeScheduleCalendarViewModel(), onNavigate: onNavigate)
+            ScheduleCalendarView(viewModel: container.makeScheduleCalendarViewModel(user: user), onNavigate: onNavigate)
+        case .scheduleCompose:
+            ScheduleComposeView(viewModel: container.makeScheduleComposeViewModel(user: user))
+        case .scheduleEdit(let id):
+            ScheduleEditView(viewModel: container.makeScheduleDetailViewModel(scheduleId: id, user: user), container: container, user: user)
         case .workspaceScheduleDetail(let id):
-            ScheduleDetailView(viewModel: container.makeScheduleDetailViewModel(scheduleId: id), onNavigate: onNavigate)
+            ScheduleDetailView(viewModel: container.makeScheduleDetailViewModel(scheduleId: id, user: user), onNavigate: onNavigate)
         case .workspaceMyPosts:
             MyPostsView(viewModel: container.makeMyPostsViewModel(userName: user.name), onNavigate: onNavigate)
         case .workspaceMyProposals:
@@ -145,6 +167,8 @@ struct AppRouteView: View {
             ActivitySummaryView(viewModel: container.makeActivitySummaryViewModel(), onNavigate: onNavigate)
         case .workspaceProjects:
             WorkspaceProjectsView(viewModel: container.makeWorkspaceProjectsViewModel(), onNavigate: onNavigate)
+        case .workspaceProjectList:
+            WorkspaceProjectListView(viewModel: container.makeWorkspaceProjectListViewModel(), onNavigate: onNavigate)
         default:
             WorkspaceHomeView(viewModel: container.makeWorkspaceHomeViewModel(user: user), onNavigate: onNavigate)
         }
@@ -156,6 +180,8 @@ struct AppRouteView: View {
         switch route {
         case .workspaceProfile:
             ProfileEditView(viewModel: container.makeProfileEditViewModel())
+        case .passwordChange:
+            PasswordChangeView(viewModel: container.makePasswordChangeViewModel())
         case .workspacePermissions:
             PermissionsView(viewModel: container.makePermissionsViewModel(user: user), onNavigate: onNavigate)
         default:
@@ -171,8 +197,15 @@ struct AppRouteView: View {
             ProjectDetailView(
                 viewModel: container.makeProjectDetailViewModel(projectId: id),
                 canReviewApplicants: user.can(.manageProject),
+                canEdit: user.can(.registerProjects),
                 onNavigate: onNavigate
             )
+        case .projectCompose:
+            ProjectComposeView(viewModel: container.makeProjectComposeViewModel(user: user))
+        case .projectOpenings(let id):
+            ProjectOpeningsView(viewModel: container.makeProjectOpeningsViewModel(projectId: id, user: user))
+        case .projectEdit(let id):
+            ProjectEditView(viewModel: container.makeProjectDetailViewModel(projectId: id), container: container, user: user)
         case .projectRecruitment(let id):
             RecruitmentView(viewModel: container.makeRecruitmentViewModel(projectId: id), onNavigate: onNavigate)
         case .myApplications:
@@ -182,7 +215,7 @@ struct AppRouteView: View {
         case .projectTimeline(let id):
             ProjectTimelineView(viewModel: container.makeProjectTimelineViewModel(projectId: id), onNavigate: onNavigate)
         default:
-            ProjectListView(viewModel: container.makeProjectListViewModel(), onNavigate: onNavigate)
+            ProjectListView(viewModel: container.makeProjectListViewModel(), canRegister: user.can(.registerProjects), onNavigate: onNavigate)
         }
     }
 
@@ -191,11 +224,20 @@ struct AppRouteView: View {
     private var ruleScreen: some View {
         switch route {
         case .ruleDetail(let id):
-            RuleDetailView(viewModel: container.makeRuleDetailViewModel(ruleId: id), onNavigate: onNavigate)
+            // 서버 규정(`/rules`)은 앱에서 개정할 API 가 없어요.
+            RuleDetailView(
+                viewModel: container.makeRuleDetailViewModel(ruleId: id),
+                canEdit: user.can(.manageDocs) && !RuleSummary.isServerRule(id: id),
+                onNavigate: onNavigate
+            )
+        case .ruleCompose:
+            RuleComposeView(viewModel: container.makeRuleComposeViewModel(user: user))
+        case .ruleEdit(let id):
+            RuleEditView(viewModel: container.makeRuleDetailViewModel(ruleId: id), container: container, user: user)
         case .ruleComparison(let id):
             RuleComparisonView(viewModel: container.makeRuleDetailViewModel(ruleId: id), onNavigate: onNavigate)
         default:
-            RuleListView(viewModel: container.makeRuleListViewModel(), onNavigate: onNavigate)
+            RuleListView(viewModel: container.makeRuleListViewModel(), canRegister: user.can(.manageDocs), onNavigate: onNavigate)
         }
     }
 
@@ -206,9 +248,14 @@ struct AppRouteView: View {
         case .boardSearch:
             BoardSearchView(viewModel: container.makeBoardSearchViewModel(), onNavigate: onNavigate)
         case .postDetail(let id):
-            PostDetailView(viewModel: container.makePostDetailViewModel(postId: id), onNavigate: onNavigate)
+            PostDetailView(
+                viewModel: container.makePostDetailViewModel(postId: id, canModerate: user.can(.moderatePosts)),
+                onNavigate: onNavigate
+            )
         case .postCompose:
             PostComposeView(viewModel: container.makePostComposeViewModel(), onNavigate: onNavigate)
+        case .postEdit(let id):
+            PostEditView(viewModel: container.makePostDetailViewModel(postId: id), container: container, onNavigate: onNavigate)
         case .commentCompose(let postId):
             CommentComposeView(viewModel: container.makeCommentComposeViewModel(postId: postId, userName: user.name))
         default:
@@ -221,9 +268,11 @@ struct AppRouteView: View {
     private var noticeScreen: some View {
         switch route {
         case .noticeDetail(let id):
-            NoticeDetailView(viewModel: container.makeNoticeDetailViewModel(noticeId: id), onNavigate: onNavigate)
+            NoticeDetailView(viewModel: container.makeNoticeDetailViewModel(noticeId: id, user: user), onNavigate: onNavigate)
         case .noticeCompose:
             NoticeComposeView(viewModel: container.makeNoticeComposeViewModel(user: user))
+        case .noticeEdit(let id):
+            NoticeEditView(viewModel: container.makeNoticeDetailViewModel(noticeId: id, user: user), container: container, user: user)
         default:
             NoticeListView(viewModel: container.makeNoticeListViewModel(user: user), onNavigate: onNavigate)
         }
@@ -239,6 +288,18 @@ struct AppRouteView: View {
             InquiryDetailView(viewModel: container.makeInquiryDetailViewModel(inquiryId: id), onNavigate: onNavigate)
         case .inquiryInbox:
             InquiryInboxView(viewModel: container.makeInquiryInboxViewModel(user: user), onNavigate: onNavigate)
+        case .reportList:
+            ReportListView(viewModel: container.makeReportListViewModel(user: user), onNavigate: onNavigate)
+        case .signupRequests:
+            SignupRequestListView(viewModel: container.makeSignupRequestListViewModel(user: user))
+        case .memberAdmin:
+            MemberAdminView(viewModel: container.makeMemberAdminViewModel(user: user))
+        case .bankImports:
+            BankImportView(viewModel: container.makeBankImportViewModel(user: user))
+        case .financePermissions:
+            FinancePermissionView(viewModel: container.makeFinancePermissionViewModel(user: user))
+        case .financeSettings:
+            FinanceSettingsView(viewModel: container.makeFinanceSettingsViewModel(user: user))
         case .inquiryReview(let id):
             InquiryReviewView(viewModel: container.makeInquiryReviewViewModel(inquiryId: id, user: user))
         default:
@@ -251,7 +312,7 @@ struct AppRouteView: View {
     private var proposalScreen: some View {
         switch route {
         case .proposalDetail(let id):
-            ProposalDetailView(viewModel: container.makeProposalDetailViewModel(proposalId: id))
+            ProposalDetailView(viewModel: container.makeProposalDetailViewModel(proposalId: id, user: user))
         case .proposalCompose:
             ProposalComposeView(viewModel: container.makeProposalComposeViewModel(), onNavigate: onNavigate)
         default:

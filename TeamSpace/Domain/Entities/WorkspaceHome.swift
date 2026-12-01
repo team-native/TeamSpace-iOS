@@ -13,6 +13,8 @@ struct WorkspaceHome: Equatable, Sendable {
     let projects: [WorkspaceProject]
     let schedules: [WorkspaceSchedule]
     let records: WorkspaceRecords
+    /// 내 프로필 사진 (`/me` 의 photo) — 07-3 프로필 카드
+    var photo: ProfilePhoto? = nil
 }
 
 /// 나의 To-do 요약
@@ -96,6 +98,8 @@ enum ProposalStatus: String, UnknownCaseDecodable, Encodable, Hashable, Sendable
     case answered = "ANSWERED"
     case adopted = "ADOPTED"
     case closed = "CLOSED"
+    /// 담당 부서가 반려함 (서버 "반려")
+    case rejected = "REJECTED"
     case unknown = "UNKNOWN"
 
     static let unknownCase: ProposalStatus = .unknown

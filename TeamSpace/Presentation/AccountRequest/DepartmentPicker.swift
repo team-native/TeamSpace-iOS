@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 01-2 소속 부서 입력칸 — 누르면 01-5 선택 카드가 열립니다.
 struct DepartmentSelectField: View {
-    let selection: Department?
+    let selection: String?
     let onTap: () -> Void
 
     var body: some View {
@@ -12,7 +12,7 @@ struct DepartmentSelectField: View {
                 .foregroundStyle(Color.tsInk)
             Button(action: onTap) {
                 HStack(spacing: Spacing.sm) {
-                    Text(selection?.displayName ?? "부서를 선택해 주세요")
+                    Text(selection ?? "부서를 선택해 주세요")
                         .tsFont(.body)
                         .foregroundStyle(selection == nil ? Color.tsInk3 : Color.tsInk)
                     Spacer()
@@ -26,7 +26,7 @@ struct DepartmentSelectField: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("소속 부서, \(selection?.displayName ?? "선택 안 됨")")
+            .accessibilityLabel("소속 부서, \(selection ?? "선택 안 됨")")
             .accessibilityHint("눌러서 부서를 선택해요")
         }
     }
@@ -34,9 +34,9 @@ struct DepartmentSelectField: View {
 
 /// 01-5 소속 부서 선택 (iOS Menu) — 화면 아래쪽 카드 + 옅은 딤
 struct DepartmentPickerOverlay: View {
-    let departments: [Department]
-    let selection: Department?
-    let onSelect: (Department) -> Void
+    let departments: [String]
+    let selection: String?
+    let onSelect: (String) -> Void
     let onDismiss: () -> Void
 
     var body: some View {
@@ -47,14 +47,20 @@ struct DepartmentPickerOverlay: View {
                 .onTapGesture(perform: onDismiss)
                 .accessibilityLabel("닫기")
                 .accessibilityAddTraits(.isButton)
-            VStack(spacing: 0) {
-                ForEach(Array(departments.enumerated()), id: \.element) { index, department in
-                    if index > 0 { TSDivider() }
-                    DepartmentRow(department: department, isSelected: department == selection) {
-                        onSelect(department)
+            // 공식 부서가 12개라 작은 화면에서도 넘치지 않게 스크롤해요.
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(departments.enumerated()), id: \.element) { index, department in
+                        if index > 0 { TSDivider() }
+                        DepartmentRow(department: department, isSelected: department == selection) {
+                            onSelect(department)
+                        }
                     }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 52 * 7.5)
+            .fixedSize(horizontal: false, vertical: true)
             .background(Color.tsSurface)
             .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
             .tsShadow(.raised)
@@ -66,7 +72,7 @@ struct DepartmentPickerOverlay: View {
 }
 
 private struct DepartmentRow: View {
-    let department: Department
+    let department: String
     let isSelected: Bool
     let action: () -> Void
 
@@ -81,13 +87,13 @@ private struct DepartmentRow: View {
                     }
                 }
                 .frame(width: 20, height: 20)
-                Text(department.displayName)
+                Text(department)
                     .tsFont(isSelected ? .subheadline : .bodyLarge)
                     .foregroundStyle(isSelected ? Color.tsPrimary : Color.tsInk)
                 Spacer()
             }
             .padding(.horizontal, Spacing.xl)
-            .frame(height: 52)
+            .frame(minHeight: 52)
             .background(isSelected ? Color.tsPrimarySoft : Color.clear)
             .contentShape(Rectangle())
         }
@@ -99,6 +105,6 @@ private struct DepartmentRow: View {
 #Preview {
     Color.tsBackground
         .overlay {
-            DepartmentPickerOverlay(departments: Department.selectable, selection: .design, onSelect: { _ in }, onDismiss: {})
+            DepartmentPickerOverlay(departments: Department.official, selection: "Design & Client", onSelect: { _ in }, onDismiss: {})
         }
 }

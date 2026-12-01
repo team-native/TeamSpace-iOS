@@ -78,6 +78,7 @@ extension ProposalStatus {
         case .answered: return "답변 완료"
         case .adopted: return "채택"
         case .closed: return "종료"
+        case .rejected: return "반려"
         case .unknown: return "확인 중"
         }
     }
@@ -148,8 +149,8 @@ extension JoinedProject {
         name.first.map { String($0).uppercased() } ?? "·"
     }
 
-    /// "독서 기록 앱 · 07.01 – 11.30"
+    /// "독서 기록 앱 · 2026.08 – 2026.11"
     var periodText: String {
-        "\(summary) · \(TSFormat.shortDate(startDate)) – \(TSFormat.shortDate(endDate))"
+        [summary, period ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

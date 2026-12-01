@@ -29,11 +29,12 @@ struct WorkspaceMenuView: View {
                         onNavigate(.workspaceSettings)
                     }
                 }
-                .frame(height: 44)
+                .frame(minHeight: 44)
                 .padding(.top, Spacing.xs)
                 WorkspaceMenuProfileCard(
                     name: viewModel.user.name,
                     affiliation: viewModel.affiliation,
+                    photo: viewModel.photo,
                     onEdit: { onNavigate(.workspaceProfile) }
                 )
                 ReceivedApprovalCard(
@@ -42,7 +43,15 @@ struct WorkspaceMenuView: View {
                     onOpenTab: { onSelectTab(.approval) },
                     onOpenItem: { onNavigate(.approvalDetail(documentId: $0.id)) }
                 )
-                WorkspaceMenuList(canAnswerInquiry: viewModel.user.can(.answerInquiry), onNavigate: onNavigate)
+                WorkspaceMenuList(
+                    canAnswerInquiry: viewModel.user.can(.answerInquiry),
+                    canHandleReports: viewModel.user.can(.handleReports),
+                    canApproveSignups: viewModel.user.can(.approveSignups),
+                    canManageMembers: viewModel.user.can(.manageMembers),
+                    canManageFinancePermissions: viewModel.user.can(.manageFinancePermissions),
+                    canManageBankImports: viewModel.user.can(.manageBankImports),
+                    onNavigate: onNavigate
+                )
                 WorkspacePrivacyNote()
             }
             .padding(.horizontal, Spacing.screen)

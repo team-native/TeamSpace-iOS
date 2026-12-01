@@ -4,11 +4,12 @@ import SwiftUI
 struct WorkspaceMenuProfileCard: View {
     let name: String
     let affiliation: String?
+    var photo: ProfilePhoto?
     let onEdit: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            AvatarView(size: 45)
+            AvatarView(size: 45, photo: photo)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text("\(name) 님")
                     .tsFont(.subheadline)
@@ -25,7 +26,7 @@ struct WorkspaceMenuProfileCard: View {
                 .tsFont(.captionBold)
                 .foregroundStyle(Color.tsOnPrimary)
                 .padding(.horizontal, Spacing.md + Spacing.xxxs)
-                .frame(height: 33)
+                .frame(minHeight: 33)
                 .background(Color.tsPrimary, in: Capsule())
                 .buttonStyle(.plain)
         }
@@ -86,7 +87,7 @@ private struct ReceivedApprovalRow: View {
                     .tsFont(.footnoteBold)
                     .foregroundStyle(Color.tsInk)
                     .lineLimit(1)
-                Text("\(item.requesterName) · \(item.requesterDepartment) · \(TSFormat.relative(item.updatedAt))")
+                Text("\(item.requesterText) · \(TSFormat.relative(item.updatedAt))")
                     .tsFont(.caption2)
                     .foregroundStyle(Color.tsInk3)
             }
@@ -101,10 +102,20 @@ private struct ReceivedApprovalRow: View {
     }
 }
 
-/// 07-3 메뉴 — 업무 대시보드 · 내 활동 · 팀 게시판 · 참여 프로젝트 · 예정된 일정 (· 문의 받은함)
+/// 07-3 메뉴 — 업무 대시보드 · 내 활동 · 팀 게시판 · 프로젝트 · 참여 프로젝트 · 예정된 일정 (· 문의 받은함)
 struct WorkspaceMenuList: View {
     /// 문의 담당자에게만 11-5 문의 받은함 줄을 보여줘요.
     var canAnswerInquiry = false
+    /// Admin 에게만 신고 관리 줄을 보여줘요.
+    var canHandleReports = false
+    /// Admin 에게만 가입 요청 줄을 보여줘요.
+    var canApproveSignups = false
+    /// Admin 에게만 멤버 관리 줄을 보여줘요.
+    var canManageMembers = false
+    /// Admin 에게만 재정 권한 줄을 보여줘요.
+    var canManageFinancePermissions = false
+    /// FA · Admin 에게만 은행 거래 줄을 보여줘요.
+    var canManageBankImports = false
     let onNavigate: (AppRoute) -> Void
 
     private var rows: [(title: String, route: AppRoute)] {
@@ -112,11 +123,28 @@ struct WorkspaceMenuList: View {
             ("업무 대시보드", .workspaceDashboard),
             ("내 활동", .workspaceActivity),
             ("팀 게시판", .board),
+            ("프로젝트", .workspaceProjectList),
             ("참여 프로젝트", .workspaceProjects),
             ("예정된 일정", .workspaceSchedules)
         ]
         if canAnswerInquiry {
             rows.append(("문의 받은함", .inquiryInbox))
+        }
+        if canHandleReports {
+            rows.append(("신고 관리", .reportList))
+        }
+        if canApproveSignups {
+            rows.append(("가입 요청", .signupRequests))
+        }
+        if canManageMembers {
+            rows.append(("멤버 관리", .memberAdmin))
+        }
+        if canManageFinancePermissions {
+            rows.append(("재정 권한", .financePermissions))
+        }
+        if canManageBankImports {
+            rows.append(("은행 거래", .bankImports))
+            rows.append(("재무 설정", .financeSettings))
         }
         return rows
     }
@@ -134,7 +162,7 @@ struct WorkspaceMenuList: View {
                         TSIcon.chevronRight.sized(.base)
                             .foregroundStyle(Color.tsInk3)
                     }
-                    .frame(height: 55)
+                    .frame(minHeight: 55)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

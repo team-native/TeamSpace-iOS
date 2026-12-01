@@ -8,13 +8,15 @@ struct FetchRuleDetailUseCase {
         self.ruleRepository = ruleRepository
     }
 
-    func execute(id: Int) async throws -> RuleDetail {
+    func execute(id: String) async throws -> RuleDetail {
         let detail = try await ruleRepository.fetchRuleDetail(id: id)
         return RuleDetail(
             rule: detail.rule,
             articles: detail.articles.sorted { $0.number < $1.number },
             acknowledgedAt: detail.acknowledgedAt,
-            revisions: detail.revisions.sorted { $0.revisedAt > $1.revisedAt }
+            revisions: detail.revisions.sorted { $0.revisedAt > $1.revisedAt },
+            summaryText: detail.summaryText,
+            categoryText: detail.categoryText
         )
     }
 }

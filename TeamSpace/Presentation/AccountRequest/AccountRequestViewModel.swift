@@ -22,8 +22,9 @@ final class AccountRequestViewModel {
         self.requestAccountUseCase = requestAccountUseCase
     }
 
-    var departments: [Department] {
-        Department.selectable
+    /// 로그인 전이라 `GET /departments`(인증 필요) 대신 서버 공식 목록을 그대로 써요.
+    var departments: [String] {
+        Department.official
     }
 
     var isSubmitting: Bool {
@@ -49,7 +50,17 @@ final class AccountRequestViewModel {
         return form.isPasswordValid ? .valid : .invalid
     }
 
-    func select(_ department: Department) {
+    /// 하고 싶은 말 글자 수 — Figma 01-2 수정안 "0 / 200"
+    var messageCountText: String {
+        "\(form.message.count) / \(AccountRequestForm.messageLimit)"
+    }
+
+    /// 200자를 넘기면 넘친 만큼 잘라요.
+    func updateMessage(_ text: String) {
+        form.message = String(text.prefix(AccountRequestForm.messageLimit))
+    }
+
+    func select(_ department: String) {
         form.department = department
         isDepartmentPickerPresented = false
         clearError()

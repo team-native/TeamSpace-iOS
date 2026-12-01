@@ -6,16 +6,21 @@ final class MockNoticeStore: @unchecked Sendable {
     private struct Record {
         var summary: NoticeSummaryDTO
         let authorName: String
-        let authorRole: String
-        let body: String
-        var viewCount: Int
-        let linkedDocument: NoticeDetailDTO.LinkedDocument?
+        var body: String
         let isDraft: Bool
+        /// 서버 첨부 `{id, url, filename, size, contentType}`
+        var attachments: [[String: Any]] = []
     }
+
+    /// 목 서버 기준 전체 인원 (서버 `total`)
+    static let memberCount = 24
 
     private let lock = NSLock()
     private var records: [Record] = []
-    private var acknowledgedAt: [Int: Date] = [:]
+    private var confirmedIds: Set<Int> = []
+    /// 테스트에서 마지막 게시 요청을 확인할 때
+    private(set) var lastCreateRequest: ServerNoticeCreateRequestDTO?
+    private(set) var lastPatchRequest: ServerNoticePatchRequestDTO?
 
     init(now: Date = Date()) {
         let today = Calendar.current.startOfDay(for: now)
@@ -28,24 +33,20 @@ final class MockNoticeStore: @unchecked Sendable {
         records = [
             Record(summary: summary(1, .notice, "10월 정기 회의는 4층 홈베이스에서 진행해요",
                                     "이번 달 Native 정기 회의 장소와 시간을 안내해요.", at(17), pinned: true, important: true),
-                   authorName: "안율", authorRole: "NativeOps", body: Self.meetingBody, viewCount: 64,
-                   linkedDocument: nil, isDraft: false),
+                   authorName: "안율", body: Self.meetingBody, isDraft: false),
             Record(summary: summary(41, .finance, "10월 프로젝트 정산 기준 안내",
                                     "수주 금액은 운영 · 적립 · 배당 풀로 나눠 관리해요.", at(1), important: true),
-                   authorName: "김민준", authorRole: "FA", body: Self.settlementBody, viewCount: 52,
-                   linkedDocument: .init(id: 2, title: "외주 수금 및 풀 배분 기준", category: "FINANCE"), isDraft: false),
+                   authorName: "김민준", body: Self.settlementBody, isDraft: false,
+                   attachments: [["id": "21", "url": "/uploads/21", "filename": "10월_정산표.csv", "size": 2_048, "contentType": "text/csv"]]),
             Record(summary: summary(42, .rule, "외주 프로젝트 착수 전 체크리스트",
                                     "착수 전에 계약 · 인력 · 일정 확인 항목을 점검해요.", at(3)),
-                   authorName: "안율", authorRole: "NativeOps",
-                   body: "외주 프로젝트를 시작하기 전에 계약서, 인력 배정, 일정 공유를 꼭 확인해 주세요.", viewCount: 38,
-                   linkedDocument: .init(id: 1, title: "프로젝트 운영 원칙", category: "RULE"), isDraft: false),
+                   authorName: "안율",
+                   body: "외주 프로젝트를 시작하기 전에 계약서, 인력 배정, 일정 공유를 꼭 확인해 주세요.", isDraft: false),
             Record(summary: summary(43, .notice, "NativeLab 계약서 작성 가이드",
                                     "NativeLab 외주 계약서를 쓸 때 확인할 항목이에요.", at(8)),
-                   authorName: "김민준", authorRole: "FA", body: "계약서 양식은 문서함 템플릿을 사용해 주세요.", viewCount: 27,
-                   linkedDocument: nil, isDraft: false),
+                   authorName: "김민준", body: "계약서 양식은 문서함 템플릿을 사용해 주세요.", isDraft: false),
             Record(summary: summary(5, .notice, "추석 연휴 운영 안내", "연휴 기간에는 결재 처리가 늦어질 수 있어요.", at(20)),
-                   authorName: "안율", authorRole: "NativeOps", body: "연휴 기간에는 결재 처리가 늦어질 수 있어요. 급한 건은 미리 올려 주세요.",
-                   viewCount: 71, linkedDocument: nil, isDraft: false)
+                   authorName: "안율", body: "연휴 기간에는 결재 처리가 늦어질 수 있어요. 급한 건은 미리 올려 주세요.", isDraft: false)
         ]
     }
 
@@ -72,71 +73,141 @@ final class MockNoticeStore: @unchecked Sendable {
         records.filter { !$0.isDraft && $0.summary.updatedAt <= now }
     }
 
-    func summaries(ids: [Int]) -> [NoticeSummaryDTO] {
+    /// GET /notices — 서버(develop) 형식 `{items, nextCursor}`, 고정 → 최신순, 커서 `o:N`
+    /// `ids` 를 주면 그 순서대로 고정 공지로 돌려줘요. (게시판 고정 공지)
+    func serverItemsJSON(ids: [Int]? = nil, keyword: String? = nil, cursor: String? = nil, limit: Int = 20) -> String {
         lock.lock()
         defer { lock.unlock() }
-        let all = visible()
-        return ids.compactMap { id in all.first { $0.summary.id == id }?.summary }
-    }
-
-    func search(_ keyword: String) -> [NoticeSummaryDTO] {
-        lock.lock()
-        defer { lock.unlock() }
-        guard !keyword.isEmpty else { return [] }
-        return visible().map(\.summary).filter {
-            $0.title.localizedCaseInsensitiveContains(keyword) || $0.summary?.localizedCaseInsensitiveContains(keyword) == true
+        var list = visible().sorted { left, right in
+            if left.summary.isPinned != right.summary.isPinned { return left.summary.isPinned }
+            return left.summary.updatedAt > right.summary.updatedAt
         }
+        if let ids { list = ids.compactMap { id in list.first { $0.summary.id == id } } }
+        if let keyword = keyword?.trimmingCharacters(in: .whitespacesAndNewlines), !keyword.isEmpty {
+            list = list.filter {
+                $0.summary.title.localizedCaseInsensitiveContains(keyword) || $0.body.localizedCaseInsensitiveContains(keyword)
+            }
+        }
+        let start = cursor.flatMap { $0.hasPrefix("o:") ? Int($0.dropFirst(2)) : nil } ?? 0
+        let page = Array(list.dropFirst(start).prefix(limit))
+        let next: Any = start + limit < list.count ? "o:\(start + limit)" : NSNull()
+        let rows = page.map { serverFields($0, pinned: ids != nil || $0.summary.isPinned) }
+        return json(["items": rows, "nextCursor": next])
     }
 
-    /// GET /notices
-    func listJSON() -> String {
-        lock.lock()
-        defer { lock.unlock() }
-        return envelope(NoticeListResponseDTO(list: visible().map(\.summary)))
-    }
-
-    /// GET /notices/{id} — 볼 때마다 조회 수 +1
+    /// GET /notices/{id} — 서버 형식 (조회 수 · 작성자 역할 · 연결 문서 없음)
     func detailJSON(id: Int) -> String? {
         lock.lock()
         defer { lock.unlock() }
-        guard let index = records.firstIndex(where: { $0.summary.id == id && !$0.isDraft }) else { return nil }
-        records[index].viewCount += 1
-        let record = records[index]
-        return envelope(NoticeDetailDTO(
-            notice: record.summary, authorName: record.authorName, authorRole: record.authorRole, body: record.body,
-            viewCount: record.viewCount, linkedDocument: record.linkedDocument, acknowledgedAt: acknowledgedAt[id]
-        ))
+        guard let record = records.first(where: { $0.summary.id == id && !$0.isDraft }) else { return nil }
+        return json(serverFields(record, pinned: record.summary.isPinned))
     }
 
-    /// POST /notices/{id}/acknowledge
-    func acknowledge(id: Int) -> String? {
+    /// POST /notices/{id}/confirm — `{id, confirmedByMe, confirmed}`
+    func confirm(id: Int) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard records.contains(where: { $0.summary.id == id && !$0.isDraft }) else { return nil }
+        confirmedIds.insert(id)
+        return json(["id": String(id), "confirmedByMe": true, "confirmed": confirmedCount(id)])
+    }
+
+    private func confirmedCount(_ id: Int) -> Int {
+        confirmedIds.contains(id) ? 1 : 0
+    }
+
+    private func serverFields(_ record: Record, pinned: Bool) -> [String: Any] {
+        var fields: [String: Any] = [:]
+        fields["id"] = String(record.summary.id)
+        fields["kind"] = Self.serverKind(record.summary.category)
+        fields["title"] = record.summary.title
+        fields["body"] = record.body
+        fields["author"] = record.authorName
+        fields["createdAt"] = MockBoardStore.pythonISO(record.summary.updatedAt)
+        fields["pinned"] = pinned
+        fields["mustRead"] = record.summary.isImportant
+        fields["confirmed"] = confirmedCount(record.summary.id)
+        fields["total"] = Self.memberCount
+        fields["confirmedByMe"] = confirmedIds.contains(record.summary.id)
+        fields["attachments"] = record.attachments
+        return fields
+    }
+
+    private static func serverKind(_ category: NoticeCategory) -> String {
+        switch category {
+        case .finance: return "재무"
+        case .rule: return "규칙"
+        case .notice, .unknown: return "공지"
+        }
+    }
+
+    private func json(_ object: [String: Any]) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data()
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// 미확인자 예시 — 로그인한 사람(옥물결)은 "확인했어요"를 누르면 빠져요.
+    private static let pendingMembers: [(id: String, name: String, email: String)] = [
+        ("7", "유다인", "s26107@gsm.hs.kr"),
+        ("3", "옥물결", "s26103@gsm.hs.kr"),
+        ("5", "조현우", "s26105@gsm.hs.kr")
+    ]
+
+    /// GET /admin/notices/{id}/unconfirmed — `{items: [{id, name, email}], nextCursor: null}`. 없으면 nil
+    func unconfirmedJSON(id: Int) -> String? {
         lock.lock()
         defer { lock.unlock() }
         guard records.contains(where: { $0.summary.id == id }) else { return nil }
-        let date = acknowledgedAt[id] ?? Date()
-        acknowledgedAt[id] = date
-        return envelope(NoticeAcknowledgeResponseDTO(acknowledgedAt: date))
+        let pending = Self.pendingMembers.filter { !(confirmedIds.contains(id) && $0.name == "옥물결") }
+        return json([
+            "items": pending.map { ["id": $0.id, "name": $0.name, "email": $0.email] },
+            "nextCursor": NSNull()
+        ])
     }
 
-    /// POST /notices — 예약이면 그 시각을 게시 시각으로 둬요.
-    func publish(_ request: NoticePublishRequestDTO) -> String {
+    /// PATCH /admin/notices/{id} — 제목 · 본문 · 고정 · 필독만 바꿔요. 없으면 nil
+    /// DELETE /admin/notices/{id} — 공지와 확인 기록을 지워요.
+    func delete(id: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let index = records.firstIndex(where: { $0.summary.id == id }) else { return false }
+        records.remove(at: index)
+        confirmedIds.remove(id)
+        return true
+    }
+
+    func update(id: Int, request: ServerNoticePatchRequestDTO) -> String? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let index = records.firstIndex(where: { $0.summary.id == id }) else { return nil }
+        let old = records[index].summary
+        records[index].summary = NoticeSummaryDTO(
+            id: id, category: old.category, title: request.title,
+            summary: request.body.split(separator: "\n").first.map(String.init),
+            updatedAt: old.updatedAt, isPinned: request.pinned, isImportant: request.mustRead
+        )
+        records[index].body = request.body
+        lastPatchRequest = request
+        return json(serverFields(records[index], pinned: request.pinned))
+    }
+
+    /// POST /admin/notices — `{id}`. 예약이면 그 시각을 게시 시각으로, 임시 저장은 목록에서 빼요.
+    /// (서버 develop 은 status · publishAt 을 저장만 해요 — 백엔드 협의안대로 흉내 내요)
+    func publish(_ request: ServerNoticeCreateRequestDTO) -> String {
         lock.lock()
         defer { lock.unlock() }
         let id = (records.map(\.summary.id).max() ?? 0) + 1
         let summary = NoticeSummaryDTO(
-            id: id, category: .notice, title: request.title,
+            id: id, category: NoticeCategory(serverKind: request.kind), title: request.title,
             summary: request.body.split(separator: "\n").first.map(String.init),
-            updatedAt: request.scheduledAt ?? Date(), isPinned: request.isPinned, isImportant: request.isImportant
+            updatedAt: request.publishAt ?? Date(), isPinned: request.pinned, isImportant: request.mustRead
         )
-        records.append(Record(
-            summary: summary, authorName: "김민준", authorRole: "FA", body: request.body, viewCount: 0,
-            linkedDocument: nil, isDraft: request.isDraft
-        ))
-        return envelope(summary)
-    }
-
-    private func envelope<T: Encodable>(_ value: T) -> String {
-        let data = (try? JSONCoder.makeEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? "null"
-        return #"{"code":200,"message":"성공","data":\#(data)}"#
+        let attachments: [[String: Any]] = request.attachments.map {
+            ["id": $0, "url": "/uploads/\($0)", "filename": "image", "size": 0, "contentType": "image/jpeg"]
+        }
+        records.append(Record(summary: summary, authorName: "김민준", body: request.body, isDraft: request.status == .draft,
+                              attachments: attachments))
+        lastCreateRequest = request
+        return json(["id": String(id)])
     }
 }

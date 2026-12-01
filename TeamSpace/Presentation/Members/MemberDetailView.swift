@@ -33,7 +33,7 @@ struct MemberDetailView: View {
                     viewModel.didCopyLink()
                 }
             }
-            .frame(height: 44)
+            .frame(minHeight: 44)
             .padding(.horizontal, Spacing.screen)
             .padding(.bottom, Spacing.sm)
             .background(Color.tsBackground)
@@ -82,7 +82,7 @@ struct MemberDetailView: View {
 #Preview {
     NavigationStack {
         MemberDetailView(
-            viewModel: DIContainer.preview().makeMemberDetailViewModel(memberId: 4),
+            viewModel: DIContainer.preview().makeMemberDetailViewModel(memberId: "4"),
             onNavigate: { _ in }
         )
     }

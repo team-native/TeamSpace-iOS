@@ -31,11 +31,20 @@ final class WorkspaceTests: XCTestCase {
         await viewModel.load()
 
         let home = try XCTUnwrap(viewModel.state.value)
-        XCTAssertEqual(home.affiliation, "NativeLab / Design")
-        XCTAssertEqual(home.todo.todayCount, 2)
-        XCTAssertEqual(home.receivedApproval?.documentId, 11, "누르면 05 결재 상세가 열리는 문서")
-        XCTAssertEqual(home.projects.map(\.progress), [68, 80])
-        XCTAssertEqual(viewModel.upcomingSchedules.map(\.title), ["Book-on QA 점검", "Native 전체 회의"], "가까운 일정이 위로")
+        XCTAssertEqual(home.affiliation, "Native / Design", "GET /me 의 dept")
+        XCTAssertEqual(home.todo.todayCount, 2, "GET /me/summary 의 todos.today")
+        XCTAssertEqual(home.receivedApproval?.documentId, 11, "가장 최근에 받은 대기 결재 — 누르면 05 결재 상세")
+        XCTAssertEqual(home.receivedApproval?.waitingCount, 2)
+        XCTAssertEqual(home.submittedDocument?.documentId, 1, "가장 최근에 제출한 문서 (임시 저장 제외)")
+        XCTAssertEqual(home.submittedDocument?.currentApproverName, "안율")
+        XCTAssertEqual(home.projects.map(\.progress), [68, 85])
+        XCTAssertEqual(home.projects.first?.pmName, "박도윤")
+        XCTAssertEqual(home.records.proposalCount, 3, "GET /me/summary 의 myProposals")
+        XCTAssertNotNil(home.records.latestPost, "GET /posts?mine=true")
+        XCTAssertTrue(home.schedules.contains { $0.title == "Book-on QA 점검" }, "오후 3시 전에는 오늘 일정 2개가 먼저 보여서 전체 목록에서 찾아요")
+        XCTAssertLessThanOrEqual(viewModel.upcomingSchedules.count, WorkspaceHomeViewModel.scheduleLimit)
+        XCTAssertTrue(home.schedules.allSatisfy { $0.startsAt >= Date().addingTimeInterval(-60) }, "지금 이후 일정만")
+        XCTAssertEqual(home.schedules.map(\.startsAt), home.schedules.map(\.startsAt).sorted(), "가까운 일정이 위로")
         XCTAssertEqual(viewModel.greeting, "옥물결 님, 오늘도 차근차근")
         XCTAssertEqual(user.workspaceRoleSummary, "일반 사용자 · 추가 운영 권한 없음")
     }
@@ -121,6 +130,26 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertNil(viewModel.newProjectName)
     }
 
+    func testServerTodoDecodingAndApprovalTodoStaysLocal() async throws {
+        let json = #"{"items":[{"id":"7","title":"QA","dueDate":"2026-10-20","projectName":"Book-on","category":"프로젝트 업무","status":"미완료","completedAt":null,"createdAt":"2026-10-19T09:00:00.123456"},{"id":"approval:11","title":"인원 지원 요청 검토","status":"미완료","category":"결재","sourceType":"approval","sourceId":"11","createdAt":"2026-10-19T09:00:00"},{"id":"8","title":"회의","dueAt":"2026-10-21T15:00:00+09:00","category":"일정","status":"완료","completedAt":"2026-10-21T16:00:00+09:00"}],"nextCursor":null}"#
+        let items = try JSONCoder.makeDecoder().decode(CursorPageDTO<ServerTodoDTO>.self, from: Data(json.utf8)).items.compactMap { $0.toEntity() }
+
+        XCTAssertEqual(items.map(\.id), [7, -11, 8], "결재 할 일은 결재 id 를 음수로")
+        XCTAssertEqual(items[0].linkKind, .checklist)
+        XCTAssertFalse(items[0].hasTime, "날짜만 있으면 시간 없음")
+        XCTAssertEqual(items[1].linkKind, .approval)
+        XCTAssertEqual(items[1].linkedId, 11)
+        XCTAssertTrue(items[2].hasTime)
+        XCTAssertEqual(items[2].status, .done)
+
+        let toggled = try await makeContainer().toggleTodoUseCase.execute(items[1])
+        XCTAssertEqual(toggled.status, .done, "결재 할 일은 서버에 보내지 않고 화면에서만 체크해요")
+
+        let request = ServerTodoCreateRequestDTO(TodoDraft(title: "정리", dueAt: Date(), projectName: nil, linkKind: .manual))
+        XCTAssertEqual(request.category, "개인 업무")
+        XCTAssertEqual(request.dueDate.count, 10, "YYYY-MM-DD")
+    }
+
     func testTodoMetaText() {
         let now = date(2026, 10, 16, 12)
         let checklist = TodoItem(
@@ -144,7 +173,7 @@ final class WorkspaceTests: XCTestCase {
 
         await viewModel.load()
 
-        XCTAssertEqual(viewModel.affiliation, "NativeLab / Design")
+        XCTAssertEqual(viewModel.affiliation, "Native / Design")
         XCTAssertEqual(viewModel.waitingApprovals.count, 2, "검토 대기 · 검토 중인 받은 결재만")
         XCTAssertEqual(viewModel.latestWaiting?.title, "Book-on 프로젝트 인력 지원", "가장 최근 요청이 위로")
     }
@@ -156,8 +185,11 @@ final class WorkspaceTests: XCTestCase {
 
         XCTAssertEqual(viewModel.projects.map(\.name), ["Book-on", "Native 팀스페이스"])
         XCTAssertEqual(viewModel.projects.first?.initial, "B")
-        XCTAssertEqual(viewModel.projects.first?.periodText, "독서 기록 앱 · 07.01 – 11.30")
+        XCTAssertEqual(viewModel.projects.first?.periodText, "독서 기록 앱 · 2026.07 – 2026.11", "desc 의 기간을 읽어요")
+        XCTAssertEqual(viewModel.projects.last?.periodText, "내부 운영 플랫폼 · 12.04 오픈", "기간이 없으면 due")
+        XCTAssertEqual(viewModel.projects.last?.status, .inProgress, "마무리는 진행 중")
         XCTAssertEqual(ProjectRunStatus.inProgress.badgeTitle, "진행 중")
+        XCTAssertEqual(ProjectRunStatus(serverValue: "완료"), .completed)
     }
 
     // MARK: 07-4 내가 제출한 문서 · 07-5 임시 저장
@@ -176,6 +208,30 @@ final class WorkspaceTests: XCTestCase {
         viewModel.statusFilter = nil
         viewModel.query = "book-on"
         XCTAssertEqual(viewModel.documents.map(\.title), ["Book-on 테스트 기기 구매"], "대소문자 구분 없이 제목 · 프로젝트 검색")
+    }
+
+    func testMyDocumentFromServerLine() throws {
+        func decode(_ json: String) throws -> ServerApprovalDTO {
+            try JSONCoder.makeDecoder().decode(ServerApprovalDTO.self, from: Data(json.utf8))
+        }
+        let line = #"[{"who":"옥물결","userId":1,"role":"기안","state":"done","at":"2026-10-14T09:00:00+09:00"},"#
+        let reviewing = try decode(#"{"id":"1","kind":"비용 승인","title":"구매","amountValue":420000,"status":"검토 중","project":"Book-on","date":"2026-10-14T09:00:00+09:00","line":"# + line
+            + #"{"who":"안율","userId":21,"role":"검토","state":"done","at":"2026-10-15T10:00:00+09:00"},{"who":"김민준","userId":22,"role":"승인","state":"now","at":"검토 중"}]}"#)
+            .toMyDocument()
+        XCTAssertEqual(reviewing?.currentApprover?.text, "김민준", "지금(now) 차례인 사람")
+        XCTAssertEqual(reviewing?.currentStepTitle, "2차 승인 중")
+        XCTAssertEqual(reviewing?.projectName, "Book-on")
+        XCTAssertNotNil(reviewing?.submittedAt)
+
+        let rejected = try decode(#"{"id":"3","kind":"비용 승인","title":"구독","status":"반려","rejectReason":"근거 보완","line":"# + line
+            + #"{"who":"안율","userId":21,"role":"검토","state":"done","at":"2026-10-15T10:00:00+09:00"},{"who":"김민준","userId":22,"role":"승인","state":"wait","at":"대기"}]}"#)
+            .toMyDocument()
+        XCTAssertEqual(rejected?.decidedBy?.text, "안율", "마지막으로 처리한 사람")
+        XCTAssertEqual(rejected?.rejectReason, "근거 보완")
+        XCTAssertNil(rejected?.currentApprover)
+
+        let deletedDraft = try decode(#"{"id":"9","kind":"비용 승인","title":"초안","status":"취소","line":"# + line.dropLast() + "]}")
+        XCTAssertNil(deletedDraft.toMyDocument(), "취소한 임시 저장은 지운 것으로 보고 빼요")
     }
 
     func testMyDocumentProgressText() {
@@ -272,23 +328,70 @@ final class WorkspaceTests: XCTestCase {
     }
 
     func testScheduleDetailAndReminders() async {
-        let viewModel = makeContainer().makeScheduleDetailViewModel(scheduleId: 2)
+        let container = makeContainer()
+        let viewModel = container.makeScheduleDetailViewModel(scheduleId: 2)
 
         await viewModel.load()
 
         XCTAssertEqual(viewModel.detail?.event.title, "Native 전체 회의")
-        XCTAssertEqual(viewModel.detail?.agenda.count, 4)
-        XCTAssertEqual(viewModel.detail?.history.first?.title, "장소 변경", "최근 변경이 위로")
-        XCTAssertNotNil(viewModel.savedResponseText)
-        XCTAssertEqual(ReminderTiming.summary(viewModel.detail?.reminders ?? []), "하루 전 · 1시간 전")
+        XCTAssertEqual(viewModel.detail?.agenda.count, 4, "agenda 의 \"14:00–14:20 제목\" 줄은 안건 시간표로")
+        XCTAssertEqual(viewModel.detail?.agenda.first?.title, "팀 운영 소식 공유")
+        XCTAssertEqual(viewModel.detail?.summary, "팀의 진행 상황을 나누고 다음 달에 함께할 일을 정해요.")
+        XCTAssertEqual(viewModel.detail?.agendaNote, "프로젝트별 공유 자료는 회의 전날까지 남겨주세요.")
+        XCTAssertEqual(viewModel.detail?.history, [], "서버에 변경 이력이 없어요")
+        XCTAssertEqual(viewModel.detail?.audience, "전체 구성원", "서버 audience \"전체\"")
+        XCTAssertEqual(viewModel.detail?.reminders, [], "서버 리마인더는 처음엔 모두 꺼져 있어요")
 
         viewModel.openReminderEditor()
-        viewModel.toggleReminder(.hourBefore)
         viewModel.toggleReminder(.tenMinutesBefore)
+        viewModel.toggleReminder(.dayBefore)
         await viewModel.saveReminders()
 
         XCTAssertEqual(viewModel.detail?.reminders, [.dayBefore, .tenMinutesBefore], "이른 순으로 저장")
         XCTAssertFalse(viewModel.isReminderEditorPresented)
+
+        let reopened = container.makeScheduleDetailViewModel(scheduleId: 2)
+        await reopened.load()
+        XCTAssertEqual(reopened.detail?.reminders, [.dayBefore, .tenMinutesBefore], "PATCH /events/{id}/reminders 로 서버에 남아요")
+    }
+
+    func testReminderBody() throws {
+        let data = try JSONEncoder().encode(ServerEventRemindersDTO([.tenMinutesBefore, .dayBefore]))
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Bool])
+        XCTAssertEqual(json, ["oneDayBefore": true, "oneHourBefore": false, "tenMinutesBefore": true])
+    }
+
+    func testServerEventDecoding() throws {
+        let json = Data(#"""
+        {"items":[
+          {"id":"9","title":"해커톤","date":"2026-11-07","start":"10:00","end":"18:00","place":"3층 · 대회의실","host":"PMO","scope":"팀","rsvp":true,"myRsvp":"불참","rsvpCount":12},
+          {"id":10,"title":"멘토링","date":"2026-11-08","time":"11.08 (일) 19:00 – 20:30","kind":"프로젝트","rsvpCount":0},
+          {"id":"11","title":"종일 행사","date":"2026-11-09"},
+          {"id":"12","title":"날짜 없음"}
+        ],"nextCursor":null}
+        """#.utf8)
+        let page = try JSONCoder.makeDecoder().decode(CursorPageDTO<ServerEventDTO>.self, from: json)
+        let events = page.items.compactMap { $0.toEntity() }
+        var seoul = Calendar(identifier: .gregorian)
+        seoul.timeZone = TimeZone(identifier: "Asia/Seoul") ?? .current
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date? {
+            seoul.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute))
+        }
+
+        XCTAssertEqual(events.count, 3, "날짜가 없는 일정은 달력에 놓을 수 없어 빼요")
+        XCTAssertEqual(events[0].scope, .team)
+        XCTAssertEqual(events[0].startsAt, at(7, 10))
+        XCTAssertEqual(events[0].endsAt, at(7, 18))
+        XCTAssertEqual(events[0].place, "3층")
+        XCTAssertEqual(events[0].placeDetail, "대회의실")
+        XCTAssertEqual(events[0].myResponse, .decline)
+        XCTAssertEqual(events[0].participantCount, 12)
+        XCTAssertEqual(events[1].scope, .personal, "프로젝트 일정은 개인 일정처럼 시트로 열어요")
+        XCTAssertEqual(events[1].startsAt, at(8, 19), "start 가 없으면 time 문자열에서 읽어요")
+        XCTAssertEqual(events[1].endsAt, at(8, 20, 30))
+        XCTAssertNil(events[1].myResponse)
+        XCTAssertEqual(events[2].startsAt, at(9, 0), "시간이 없으면 종일")
+        XCTAssertEqual(ScheduleResponse.attend.serverValue, "참석")
     }
 
     // MARK: 07-10 ~ 07-12 내 활동
@@ -299,7 +402,7 @@ final class WorkspaceTests: XCTestCase {
         await viewModel.load()
 
         XCTAssertEqual(viewModel.state.value?.unreadNotificationCount, 5, "알림 센터와 같은 안 읽은 알림 수")
-        XCTAssertEqual(viewModel.state.value?.submittedDocumentCount, 6, "임시 저장은 빼고 센 내 결재")
+        XCTAssertEqual(viewModel.state.value?.submittedDocumentCount, 7, "서버(/me/summary submittedApprovals)는 임시 저장도 세요")
         XCTAssertEqual(viewModel.state.value?.postCount, 3)
     }
 
@@ -316,6 +419,9 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(viewModel.posts[2].statsText, "좋아요 5 · 댓글 2 · 첨부 1개")
         XCTAssertTrue(viewModel.posts[1].metaText(authorName: "옥물결").hasSuffix("나만 보는 익명 기록"))
         XCTAssertEqual(viewModel.comments.first?.quoteText, "“예약 기준이 정리되면 좋겠어요.”")
+        XCTAssertEqual(viewModel.comments.first?.postId, 22, "글 id 는 href 끝 숫자")
+        XCTAssertNil(viewModel.comments[2].postId, "href 가 없으면 이동하지 않아요")
+        XCTAssertFalse(viewModel.comments.first?.metaText.hasPrefix(" · ") ?? true, "글 제목이 없으면 날짜부터")
     }
 
     func testMyProposalsFilter() async {
@@ -361,10 +467,27 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(reloaded.interests.count, 3)
     }
 
+    func testServerProfileDecoding() throws {
+        let json = Data(#"{"id":"3","name":"양지우","email":"a@gsm.hs.kr","dept":"","bio":"","interests":["iOS"],"roles":["Member"],"lead":false}"#.utf8)
+        let profile = try JSONCoder.makeDecoder().decode(ServerProfileDTO.self, from: json).toEntity()
+
+        XCTAssertEqual(profile.name, "양지우")
+        XCTAssertEqual(profile.affiliation, "Native", "소속(dept)이 비어 있으면 Native 만")
+        XCTAssertEqual(profile.intro, "")
+        XCTAssertEqual(profile.interests, ["iOS"])
+        XCTAssertEqual(profile.avatarBackground, .gray, "배경색은 서버에 없으면 회색")
+
+        let body = try JSONEncoder().encode(ServerProfilePatchRequestDTO(ProfileUpdate(intro: "안녕", interests: ["UI"], avatarBackground: .pink)))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(object["bio"] as? String, "안녕", "한 줄 소개는 bio 로 보내요")
+        XCTAssertEqual(object["avatarBackground"] as? String, "PINK")
+    }
+
     func testProfileValidation() {
         XCTAssertThrowsError(try UpdateProfileUseCase.normalizedInterest("열한글자가넘는관심사입니다", existing: []))
         XCTAssertThrowsError(try UpdateProfileUseCase.normalizedInterest("새것", existing: ["a", "b", "c", "d", "e"]))
-        XCTAssertEqual(AvatarBackground.pink.next, .gray, "마지막 색 다음은 처음 색")
+        XCTAssertEqual(AvatarBackground.pink.next, .white, "분홍 다음은 흰색")
+        XCTAssertEqual(AvatarBackground.white.next, .gray, "마지막 색 다음은 처음 색")
     }
 
     func testPermissionsTexts() {

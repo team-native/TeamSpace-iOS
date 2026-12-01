@@ -60,7 +60,7 @@ struct TemplateDetailView: View {
         case .idle, .loading:
             LoadingSkeletonView(message: "내용을 불러오는 중이에요", count: 2)
         case .loaded(let template):
-            TemplateDetailContent(template: template)
+            TemplateDetailContent(template: template, downloader: viewModel.attachmentDownloader)
         case .empty:
             InfoBanner(message: "템플릿을 찾을 수 없어요.", icon: .file, style: .muted)
         case .forbidden:
@@ -76,6 +76,7 @@ struct TemplateDetailView: View {
 
 struct TemplateDetailContent: View {
     let template: LibraryTemplate
+    var downloader: AttachmentDownloadViewModel? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xxl) {
@@ -86,18 +87,28 @@ struct TemplateDetailContent: View {
                     .foregroundStyle(Color.tsInk)
                 TemplateFieldList(fields: template.fields)
             }
-            HStack(spacing: Spacing.sm) {
-                TSIcon.templateUsers.sized(.base)
-                Text("이번 달 \(template.monthlyUsageCount)명이 이 템플릿을 사용했어요")
-                    .tsFont(.footnote)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let file = template.file {
+                AttachmentSection(attachments: [file], downloader: downloader)
             }
-            .foregroundStyle(Color.tsTemplateAccent)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Spacing.md + Spacing.xxxs)
-            .padding(.vertical, Spacing.md + Spacing.hairline)
-            .background(Color.tsTemplateBanner, in: RoundedRectangle(cornerRadius: Radius.lg))
+            if template.monthlyUsageCount > 0 {
+                usageBanner(template.monthlyUsageCount)
+            }
         }
+    }
+
+    /// 서버에 사용 수가 없으면 숨겨요.
+    private func usageBanner(_ count: Int) -> some View {
+        HStack(spacing: Spacing.sm) {
+            TSIcon.templateUsers.sized(.base)
+            Text("이번 달 \(count)명이 이 템플릿을 사용했어요")
+                .tsFont(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Color.tsTemplateAccent)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, Spacing.md + Spacing.xxxs)
+        .padding(.vertical, Spacing.md + Spacing.hairline)
+        .background(Color.tsTemplateBanner, in: RoundedRectangle(cornerRadius: Radius.lg))
     }
 
     private var heading: some View {
@@ -173,6 +184,6 @@ struct TemplateComposeButton: View {
 
 #Preview {
     NavigationStack {
-        TemplateDetailView(viewModel: DIContainer.preview().makeTemplateDetailViewModel(templateId: 3), onNavigate: { _ in })
+        TemplateDetailView(viewModel: DIContainer.preview().makeTemplateDetailViewModel(templateId: "budget-request"), onNavigate: { _ in })
     }
 }

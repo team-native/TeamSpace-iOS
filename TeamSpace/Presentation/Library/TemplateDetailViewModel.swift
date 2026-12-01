@@ -5,12 +5,19 @@ import Observation
 @MainActor
 final class TemplateDetailViewModel {
     private(set) var state: ViewState<LibraryTemplate> = .idle
-    private let templateId: Int
+    private let templateId: String
     private let fetchTemplateUseCase: FetchLibraryTemplateUseCase
+    /// 원본 양식 파일 내려받기
+    let attachmentDownloader: AttachmentDownloadViewModel?
 
-    init(templateId: Int, fetchTemplateUseCase: FetchLibraryTemplateUseCase) {
+    init(
+        templateId: String,
+        fetchTemplateUseCase: FetchLibraryTemplateUseCase,
+        attachmentDownloader: AttachmentDownloadViewModel? = nil
+    ) {
         self.templateId = templateId
         self.fetchTemplateUseCase = fetchTemplateUseCase
+        self.attachmentDownloader = attachmentDownloader
     }
 
     func load() async {

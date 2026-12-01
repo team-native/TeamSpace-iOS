@@ -38,16 +38,18 @@ extension MyDocument {
         case .draft:
             return "제출일 없음 · 현재 결재자 없음 · \(TSFormat.shortDate(updatedAt)) 자동 저장"
         case .pending, .reviewing:
-            let approver = currentApprover.map { "현재 결재자 \($0.name) · \($0.department)" }
+            let approver = currentApprover.map { "현재 결재자 \($0.text)" }
             return [amount.map(TSFormat.won), approver, currentStepTitle].compactMap { $0 }.joined(separator: " · ")
         case .approved:
             let decider = decidedBy.map { "최종 결재 \($0.name)" }
             let when = decidedAt.map { "\(TSFormat.shortDate($0)) 승인 완료" }
             return [decider, when, "현재 결재자 없음"].compactMap { $0 }.joined(separator: " · ")
         case .rejected:
-            let decider = decidedBy.map { "\($0.name) · \($0.department)" }
+            let decider = decidedBy.map(\.text)
             let when = decidedAt.map { "\(TSFormat.shortDate($0)) 반려 사유: \(rejectReason ?? "-")" }
             return [decider, when].compactMap { $0 }.joined(separator: " · ")
+        case .cancelled:
+            return "요청을 취소했어요 · 현재 결재자 없음"
         case .unknown:
             return "진행 상황을 확인하고 있어요."
         }
@@ -61,7 +63,7 @@ extension MyDocument {
         case .reviewing: return "진행 상황 확인"
         case .approved: return "승인 문서 보기"
         case .rejected: return "반려 사유 확인 · 수정 후 재상신"
-        case .unknown: return "문서 보기"
+        case .cancelled, .unknown: return "문서 보기"
         }
     }
 
@@ -80,5 +82,12 @@ extension MyDocument {
         guard !keyword.isEmpty else { return true }
         return title.localizedCaseInsensitiveContains(keyword)
             || (projectName?.localizedCaseInsensitiveContains(keyword) ?? false)
+    }
+}
+
+extension DocumentPerson {
+    /// "이시우 · PMO" — 부서가 없으면 이름만
+    var text: String {
+        [name, department].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

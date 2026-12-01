@@ -7,6 +7,8 @@ import Observation
 final class WorkspaceMenuViewModel {
     private(set) var receivedState: ViewState<[ApprovalItem]> = .idle
     private(set) var affiliation: String?
+    /// 내 프로필 사진 — 없으면 기본 얼굴
+    private(set) var photo: ProfilePhoto?
     let user: AuthUser
 
     private let fetchApprovalBoxUseCase: FetchApprovalBoxUseCase
@@ -39,7 +41,9 @@ final class WorkspaceMenuViewModel {
 
     private func loadAffiliation() async {
         do {
-            affiliation = try await fetchWorkspaceHomeUseCase.execute().affiliation
+            let home = try await fetchWorkspaceHomeUseCase.execute()
+            affiliation = home.affiliation
+            photo = home.photo
         } catch {
             // 소속은 없어도 화면을 그릴 수 있어요.
             AppLog.record(error, context: "workspace.menu.affiliation")

@@ -73,6 +73,17 @@ enum BoardPeriod: Hashable {
         return false
     }
 
+    /// GET /posts 기간 조건
+    func serverPeriod(now: Date) -> PostListQuery.Period {
+        switch self {
+        case .today: return .today
+        case .week: return .week
+        case .month: return .month
+        case .all: return .all
+        case .custom(let start, let end): return .range(from: start, to: end)
+        }
+    }
+
     func contains(_ date: Date, now: Date, calendar: Calendar = .current) -> Bool {
         let today = calendar.startOfDay(for: now)
         switch self {
@@ -116,11 +127,21 @@ enum BoardFilter: Hashable {
 enum BoardSort: CaseIterable, Hashable {
     case latest
     case popular
+    case views
 
     var title: String {
         switch self {
         case .latest: return "최신순"
         case .popular: return "인기순"
+        case .views: return "조회순"
+        }
+    }
+
+    var querySort: PostListQuery.Sort {
+        switch self {
+        case .latest: return .latest
+        case .popular: return .likes
+        case .views: return .views
         }
     }
 }

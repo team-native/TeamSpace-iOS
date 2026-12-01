@@ -40,13 +40,16 @@ struct ProposalComment: Equatable, Identifiable, Sendable {
     let isMine: Bool
     let body: String
     let createdAt: Date
+    /// 익명 댓글의 작성자별 번호 — "익명 2"
+    var anonymousNumber: Int?
 }
 
 /// 12-2b 운영 제안 상세
 struct ProposalDetail: Equatable, Sendable {
     var proposal: ProposalSummary
     let body: String
-    let viewCount: Int
+    /// 서버가 조회 수를 주지 않으면 nil
+    let viewCount: Int?
     /// 내가 추천했는지 (1인 1회)
     var isRecommended: Bool
     let steps: [ProposalStep]
@@ -75,5 +78,19 @@ struct ProposalDraft: Equatable, Codable, Sendable {
     var isEmpty: Bool {
         title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// 서버 담당 부서(`dept`) — 서버는 공식 부서와 "PM / PO" · "전공 리더" 만 받아서 PMO 는 "PM / PO" 로 보내요.
+    static func serverDepartment(_ department: String) -> String {
+        department == "PMO" ? "PM / PO" : department
+    }
+
+    /// 서버 값을 칩 이름으로 ("PM / PO" → PMO, "Design & Client" → Design)
+    static func chipDepartment(_ server: String) -> String {
+        switch server {
+        case "PM / PO", "PM/PO", "PM", "PO": return "PMO"
+        case "Design & Client": return "Design"
+        default: return server
+        }
     }
 }
