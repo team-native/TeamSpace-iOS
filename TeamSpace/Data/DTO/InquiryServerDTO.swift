@@ -12,7 +12,10 @@ struct ServerInquiryDTO: Decodable {
     let id: Int
     let type: String?
     let dept: String
+    /// 화면 제목 (책임심의 머리표를 뗀 값)
     let title: String
+    /// 서버 제목 그대로
+    let rawTitle: String
     let body: String
     let anonymous: Bool
     let status: String
@@ -51,7 +54,8 @@ struct ServerInquiryDTO: Decodable {
         id = try container.decodeIntOrString(forKey: .id)
         type = try? container.decodeIfPresent(String.self, forKey: .type)
         dept = (try? container.decodeIfPresent(String.self, forKey: .dept)) ?? ""
-        title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        rawTitle = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
+        title = InquiryDepartment.displayTitle(rawTitle)
         body = (try? container.decodeIfPresent(String.self, forKey: .body)) ?? ""
         anonymous = (try? container.decodeIfPresent(Bool.self, forKey: .anonymous)) ?? false
         status = (try? container.decodeIfPresent(String.self, forKey: .status)) ?? "접수"
@@ -75,7 +79,7 @@ struct ServerInquiryDTO: Decodable {
 
     var departmentValue: InquiryDepartment { department }
 
-    private var department: InquiryDepartment { InquiryDepartment(serverValue: dept) }
+    private var department: InquiryDepartment { InquiryDepartment.from(dept: dept, title: rawTitle) }
     private var inquiryStatus: InquiryStatus { InquiryStatus(serverValue: status) }
     private var receivedAt: Date { steps.first.flatMap { $0 } ?? createdAt ?? Date() }
 
@@ -225,13 +229,29 @@ extension InquiryDepartment {
         case .nativeOps: return "NativeOps"
         case .pmo: return "PMO"
         case .fa: return "FA"
+        case .founder, .review: return "Founder"
         case .unknown: return ""
         }
     }
 
+    /// 책임심의 제목 머리표 — 웹 `REVIEW_TAG` 와 같아요.
+    static let reviewTitleTag = "[책임심의] "
+    /// 책임심의는 서버 유형 목록에 아직 없어 "불편 신고" 로 보내요.
+    static let reviewServerType = "불편 신고"
+
+    /// 서버 dept · title 로 받는 곳을 정해요. 제목이 "[책임심의] " 로 시작하면 책임심의
+    static func from(dept: String, title: String) -> InquiryDepartment {
+        title.hasPrefix(reviewTitleTag) ? .review : InquiryDepartment(serverValue: dept)
+    }
+
+    /// 화면에 보여줄 제목 — 책임심의 머리표는 떼요.
+    static func displayTitle(_ title: String) -> String {
+        title.hasPrefix(reviewTitleTag) ? String(title.dropFirst(reviewTitleTag.count)) : title
+    }
+
     init(serverValue: String) {
         let value = serverValue.trimmingCharacters(in: .whitespaces)
-        self = Self.selectable.first {
+        self = Self.selectable.filter { $0 != .review }.first {
             $0.serverValue.caseInsensitiveCompare(value) == .orderedSame || $0.rawValue == value
         } ?? .unknown
     }

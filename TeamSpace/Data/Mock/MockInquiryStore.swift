@@ -153,7 +153,7 @@ final class MockInquiryStore: @unchecked Sendable {
         defer { lock.unlock() }
         let id = (records.map(\.summary.id).max() ?? 0) + 1
         let now = Date()
-        let department = InquiryDepartment(serverValue: request.dept)
+        let department = InquiryDepartment.from(dept: request.dept, title: request.title)
         let summary = InquirySummaryDTO(
             id: id, department: department, title: request.title, body: request.body,
             isAnonymous: request.anonymous, createdAt: now, status: .received, reply: nil
@@ -280,6 +280,7 @@ final class MockInquiryStore: @unchecked Sendable {
         case .nativeOps: return "NativeOps"
         case .pmo: return "PMO"
         case .fa: return "FA"
+        case .founder, .review: return "Founder"
         case .unknown: return "담당 부서"
         }
     }

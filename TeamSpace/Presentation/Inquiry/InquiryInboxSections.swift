@@ -30,7 +30,7 @@ struct InquiryDepartmentLockBar: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Spacing.xs) {
-                ForEach(InquiryDepartment.selectable.sorted { $0 == department && $1 != department }, id: \.self) { item in
+                ForEach(InquiryDepartment.selectable.filter { $0 != .review }.sorted { $0 == department && $1 != department }, id: \.self) { item in
                     let isMine = item == department
                     HStack(spacing: Spacing.xxs) {
                         Text(item.title)

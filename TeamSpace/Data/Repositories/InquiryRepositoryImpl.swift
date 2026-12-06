@@ -30,9 +30,9 @@ final class InquiryRepositoryImpl: InquiryRepository, @unchecked Sendable {
             return try await addFollowUp(to: original, draft: draft)
         }
         let body = ServerInquiryCreateRequestDTO(
-            type: ServerInquiryCreateRequestDTO.defaultType,
+            type: draft.department == .review ? InquiryDepartment.reviewServerType : ServerInquiryCreateRequestDTO.defaultType,
             dept: draft.department.serverValue,
-            title: draft.title,
+            title: draft.department == .review ? InquiryDepartment.reviewTitleTag + draft.title : draft.title,
             body: draft.body,
             anonymous: draft.isAnonymous
         )

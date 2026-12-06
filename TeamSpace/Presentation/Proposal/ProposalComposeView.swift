@@ -89,7 +89,7 @@ private struct ProposalComposeAlerts: ViewModifier {
     }
 }
 
-/// 12-3 대상 부서 — NativeOps · PMO · FA · Design
+/// 12-3 대상 부서 — NativeOps · PMO · FA · Design · Founder
 private struct ProposalDepartmentSection: View {
     @Bindable var viewModel: ProposalComposeViewModel
 
