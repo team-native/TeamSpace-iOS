@@ -24,12 +24,12 @@ final class DashboardRepositoryImpl: DashboardRepository, @unchecked Sendable {
         )
     }
 
-    /// 공지를 못 불러오면 대시보드의 최신 공지 하나만 보여줘요.
+    /// 고정 · 필독을 먼저 최근 5개. 못 불러오면 대시보드의 최신 공지 하나만 보여줘요.
     private func fetchNotices() async -> [NoticePreview]? {
-        let endpoint = Endpoint(method: .get, path: "notices", queryItems: [URLQueryItem(name: "limit", value: "3")])
+        let endpoint = Endpoint(method: .get, path: "notices", queryItems: [URLQueryItem(name: "limit", value: "20")])
         do {
             let page = try await client.request(endpoint, as: CursorPageDTO<ServerNoticeItemDTO>.self)
-            return page.items.prefix(3).map { $0.toPreview() }
+            return NoticePreview.forHome(page.items.map { $0.toPreview() })
         } catch {
             AppLog.record(error, context: "dashboard.notices")
             return nil

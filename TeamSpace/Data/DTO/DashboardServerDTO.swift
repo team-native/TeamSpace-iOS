@@ -118,7 +118,10 @@ extension ServerJoinedProjectDTO {
 extension ServerNoticeItemDTO {
     func toPreview() -> NoticePreview {
         let summary = toEntity()
-        return NoticePreview(id: summary.id, category: summary.category, title: summary.title, updatedAt: summary.updatedAt)
+        return NoticePreview(
+            id: summary.id, category: summary.category, title: summary.title, updatedAt: summary.updatedAt,
+            isPinned: summary.isPinned, isImportant: summary.isImportant
+        )
     }
 }
 
