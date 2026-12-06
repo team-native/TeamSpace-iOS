@@ -34,18 +34,26 @@ struct NativeHistoryView: View {
     }
 }
 
+/// 웹 연혁과 같은 결 — 진한 달 라벨, 달마다 이어지는 2pt 선, 카드색 테두리를 두른 점
 private struct HistoryMonthSection: View {
     let month: NativeHistoryMonth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            Text(month.month)
-                .tsFont(.calloutBold)
-                .foregroundStyle(Color.tsPrimary)
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(month.events.enumerated()), id: \.element) { index, event in
-                    HistoryEventRow(event: event, isLast: index == month.events.count - 1)
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Text(month.month.replacingOccurrences(of: "-", with: "."))
+                .tsFont(.headline)
+                .foregroundStyle(Color.tsInk)
+            VStack(alignment: .leading, spacing: Spacing.lg) {
+                ForEach(month.events, id: \.self) { event in
+                    HistoryEventRow(event: event)
                 }
+            }
+            .padding(.leading, 22)
+            .background(alignment: .leading) {
+                Rectangle()
+                    .fill(Color.tsLine)
+                    .frame(width: 2)
+                    .padding(.leading, 6)
             }
         }
     }
@@ -53,33 +61,26 @@ private struct HistoryMonthSection: View {
 
 private struct HistoryEventRow: View {
     let event: NativeHistoryEvent
-    let isLast: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.md) {
-            VStack(spacing: 0) {
-                Circle()
-                    .fill(Color.tsPrimary)
-                    .frame(width: 8, height: 8)
-                    .padding(.top, 6)
-                if !isLast {
-                    Rectangle()
-                        .fill(Color.tsLine)
-                        .frame(width: 1)
-                        .frame(maxHeight: .infinity)
-                }
-            }
-            .frame(width: 8)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(event.date)
-                    .tsFont(.caption)
-                    .foregroundStyle(Color.tsInk3)
-                Text(event.text)
-                    .tsFont(.footnote)
-                    .foregroundStyle(Color.tsInk)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.bottom, isLast ? 0 : Spacing.md)
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Text(event.date)
+                .tsFont(.captionBold)
+                .foregroundStyle(Color.tsInk3)
+            Text(event.text)
+                .tsFont(.callout)
+                .foregroundStyle(Color.tsInk)
+                .lineSpacing(Spacing.xxs)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .overlay(alignment: .topLeading) {
+            Circle()
+                .fill(Color.tsPrimary)
+                .frame(width: 12, height: 12)
+                .padding(3)
+                .background(Color.tsSurface, in: Circle())
+                .offset(x: -24, y: 0)
+                .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }
