@@ -292,9 +292,12 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(viewModel.selectedEvents.first?.listMetaText, "15:00 – 16:00 · 온라인")
         XCTAssertFalse(viewModel.selectedEvents.first?.opensFullDetail ?? true, "개인 일정은 07-9 시트")
         XCTAssertTrue(viewModel.selectedEvents.last?.opensFullDetail ?? false, "Native 일정은 07-8 상세")
-        let monthDays = viewModel.days.compactMap(\.date)
+        let monthDays = viewModel.days.filter(\.isInMonth).map(\.date)
         XCTAssertEqual(monthDays.count, Calendar.current.range(of: .day, in: .month, for: Date())?.count)
-        XCTAssertEqual(viewModel.days.count - monthDays.count, Calendar.current.component(.weekday, from: monthDays[0]) - 1, "일요일부터 시작")
+        XCTAssertEqual(viewModel.days.firstIndex(where: \.isInMonth), Calendar.current.component(.weekday, from: monthDays[0]) - 1, "일요일부터 시작")
+        XCTAssertEqual(viewModel.days.count % 7, 0, "마지막 주는 다음 달 날짜로 채워요")
+        XCTAssertEqual(Calendar.current.component(.weekday, from: viewModel.days[0].date), 1)
+        XCTAssertTrue(viewModel.isShowingThisMonth)
     }
 
     func testRespondFromSheet() async {
