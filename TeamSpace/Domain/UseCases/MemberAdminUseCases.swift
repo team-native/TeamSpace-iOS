@@ -86,6 +86,19 @@ struct MemberAdminUseCase {
         try await repository.delete(userId: member.id)
     }
 
+    /// 가입 전 조직도 구성원(member-XX)을 조직도 · 팀원 소개에서 빼요 — DELETE /admin/users/{memberId} (백엔드 #27)
+    func removeOrganizationMember(_ member: ManagedMember, user: AuthUser) async throws {
+        try requireAdmin(user)
+        guard !member.hasAccount, let organizationId = member.organizationId else {
+            throw AppError.invalidInput("가입 전 구성원만 여기서 지울 수 있어요.")
+        }
+        do {
+            try await repository.delete(userId: organizationId)
+        } catch AppError.notFound, AppError.invalidInput, AppError.server(statusCode: 405) {
+            throw AppError.invalidInput("서버에서 아직 가입 전 구성원을 지울 수 없어요.")
+        }
+    }
+
     static func isEmail(_ text: String) -> Bool {
         let parts = text.split(separator: "@", omittingEmptySubsequences: false)
         return parts.count == 2 && !parts[0].isEmpty && parts[1].contains(".") && !text.contains(" ")

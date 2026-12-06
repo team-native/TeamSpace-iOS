@@ -93,6 +93,9 @@ struct MemberAdminView: View {
                     }
                 }
             }
+            if !viewModel.pendingOrganizationMembers.isEmpty {
+                PendingMemberSection(viewModel: viewModel)
+            }
         }
     }
 }
@@ -335,5 +338,50 @@ private struct MemberMenuLabel: View {
         MemberAdminView(
             viewModel: DIContainer.preview().makeMemberAdminViewModel(user: AuthUser(id: 1, name: "관리자", roles: [.admin]))
         )
+    }
+}
+
+/// 가입 전 구성원 — 조직도에는 있지만 계정이 없는 사람. 지우면 조직도와 팀원 소개에서 빠져요.
+private struct PendingMemberSection: View {
+    @Bindable var viewModel: MemberAdminViewModel
+    @State private var removing: ManagedMember?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text("가입 전 구성원 \(viewModel.pendingOrganizationMembers.count)명")
+                .tsFont(.footnoteBold)
+                .foregroundStyle(Color.tsInk3)
+            WorkspaceCard {
+                ForEach(Array(viewModel.pendingOrganizationMembers.enumerated()), id: \.element.id) { index, member in
+                    if index > 0 { TSDivider() }
+                    HStack(spacing: Spacing.sm) {
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
+                            Text(member.name)
+                                .tsFont(.calloutBold)
+                                .foregroundStyle(Color.tsInk)
+                            Text([member.department, member.organizationId ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                                .tsFont(.caption)
+                                .foregroundStyle(Color.tsInk3)
+                        }
+                        Spacer(minLength: Spacing.sm)
+                        Button("삭제", role: .destructive) { removing = member }
+                            .tsFont(.footnoteBold)
+                            .foregroundStyle(Color.tsNegative)
+                            .disabled(viewModel.processingId == member.id)
+                    }
+                    .padding(.vertical, Spacing.xs)
+                }
+            }
+        }
+        .confirmationDialog(
+            "\(removing?.name ?? "")님을 조직도에서 뺄까요?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible,
+            presenting: removing
+        ) { member in
+            Button("삭제", role: .destructive) { Task { await viewModel.removeOrganizationMember(member) } }
+        } message: { _ in
+            Text("가입 전 구성원이에요. 삭제하면 조직도와 팀원 소개에서 빠져요.")
+        }
     }
 }

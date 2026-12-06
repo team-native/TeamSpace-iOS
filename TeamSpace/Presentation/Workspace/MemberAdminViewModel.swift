@@ -45,6 +45,13 @@ final class MemberAdminViewModel {
             .sorted { ($0.isActive ? 0 : 1, $0.name) < ($1.isActive ? 0 : 1, $1.name) }
     }
 
+    /// 가입 전 구성원 — 검색어로 거른 목록 (삭제할 수 있어요)
+    var pendingOrganizationMembers: [ManagedMember] {
+        let keyword = query.trimmingCharacters(in: .whitespaces)
+        return unlinkedOrganizationMembers
+            .filter { keyword.isEmpty || "\($0.name) \($0.department)".localizedCaseInsensitiveContains(keyword) }
+    }
+
     /// 계정이 아직 없는 조직도 구성원 — 계정 연결 후보
     var unlinkedOrganizationMembers: [ManagedMember] {
         all.filter { !$0.hasAccount && $0.organizationId != nil }.sorted { $0.name < $1.name }
@@ -150,6 +157,21 @@ final class MemberAdminViewModel {
             toastMessage = "\(member.name)님 계정을 삭제했어요"
         } catch {
             AppLog.record(error, context: "member.admin.delete")
+            errorMessage = error.userMessage
+        }
+    }
+
+    /// 가입 전 구성원 삭제 — 조직도와 팀원 소개에서 빠져요.
+    func removeOrganizationMember(_ member: ManagedMember) async {
+        guard processingId == nil else { return }
+        processingId = member.id
+        defer { processingId = nil }
+        do {
+            try await useCase.removeOrganizationMember(member, user: user)
+            state = .loaded(all.filter { $0.id != member.id })
+            toastMessage = "\(member.name)님을 조직도에서 뺐어요"
+        } catch {
+            AppLog.record(error, context: "member.admin.removeOrganizationMember")
             errorMessage = error.userMessage
         }
     }
