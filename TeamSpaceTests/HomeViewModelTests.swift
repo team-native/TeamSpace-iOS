@@ -28,7 +28,8 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(viewModel.greeting(for: "옥물결"), "옥물결 님, 오늘 확인할 일이 3건 있어요.")
         XCTAssertEqual(home.finance?.pools.map(\.kind), [.operation, .reserve, .dividend])
         XCTAssertEqual(home.projects.first?.name, "MoSS", "마감이 가까운 프로젝트가 먼저 와요")
-        XCTAssertEqual(home.notices.count, 3, "공지는 /notices 에서 3개")
+        XCTAssertEqual(home.notices.count, 5, "공지는 /notices 에서 5개")
+        XCTAssertTrue(home.notices.first.map { $0.isPinned || $0.isImportant } ?? false, "고정 · 필독이 먼저")
         XCTAssertEqual(home.latestNotification?.type, .approval)
         XCTAssertEqual(home.schedules.map(\.title), ["Book-on QA 점검", "Native 전체 회의"])
         XCTAssertEqual(home.schedules.map(\.id), [1, 2], "홈 일정 id 는 캘린더 일정(/events/{id})과 같아요")
@@ -94,5 +95,13 @@ final class HomeViewModelTests: XCTestCase {
         XCTAssertEqual(TSFormat.dDay(now.addingTimeInterval(27 * 86_400), now: now, calendar: calendar), "D-27")
         XCTAssertEqual(TSFormat.dDay(now, now: now, calendar: calendar), "D-Day")
         XCTAssertEqual(TSFormat.updated(now.addingTimeInterval(-86_400), now: now, calendar: calendar), "어제 업데이트")
+    }
+
+    func testHomeNoticesPutPinnedAndMustReadFirst() {
+        func notice(_ id: Int, pinned: Bool = false, important: Bool = false) -> NoticePreview {
+            NoticePreview(id: id, category: .notice, title: "\(id)", updatedAt: Date(), isPinned: pinned, isImportant: important)
+        }
+        let list = [notice(1), notice(2), notice(3, pinned: true), notice(4), notice(5, important: true), notice(6), notice(7)]
+        XCTAssertEqual(NoticePreview.forHome(list).map(\.id), [3, 5, 1, 2, 4], "고정 · 필독 먼저, 나머지는 최근순, 5개")
     }
 }

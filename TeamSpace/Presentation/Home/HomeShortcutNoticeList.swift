@@ -33,6 +33,11 @@ private struct NoticeRow: View {
         HStack(spacing: Spacing.md) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: Spacing.xs) {
+                    if notice.isImportant {
+                        CategoryChip(title: "필독", tone: .negative)
+                    } else if notice.isPinned {
+                        CategoryChip(title: "고정", tone: .primary)
+                    }
                     CategoryChip(title: notice.category.title, tone: notice.category.tone)
                     Text(TSFormat.updated(notice.updatedAt))
                         .tsFont(.caption2)
