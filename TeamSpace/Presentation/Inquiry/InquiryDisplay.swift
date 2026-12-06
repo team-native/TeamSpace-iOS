@@ -24,6 +24,8 @@ extension InquiryDepartment {
         case .nativeOps: return "NativeOps"
         case .pmo: return "PMO"
         case .fa: return "FA"
+        case .founder: return "Founder"
+        case .review: return "책임심의"
         case .unknown: return "담당 부서"
         }
     }
@@ -36,6 +38,8 @@ extension InquiryDepartment {
         case .nativeOps: scope = "팀 운영 및 업무 환경"
         case .pmo: scope = "프로젝트 운영과 일정"
         case .fa: scope = "재정 · 정산 · 계약"
+        case .founder: scope = "팀의 최종 결정과 책임"
+        case .review: scope = "책임 있는 판단이 필요한 일 · Founder가 받아요"
         case .unknown: scope = "담당 부서 확인 필요"
         }
         return "\(title) · \(scope)"

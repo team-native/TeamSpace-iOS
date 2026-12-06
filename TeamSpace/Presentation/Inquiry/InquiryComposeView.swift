@@ -95,7 +95,7 @@ private struct InquiryComposeAlerts: ViewModifier {
 private struct InquiryDepartmentSection: View {
     @Bindable var viewModel: InquiryComposeViewModel
 
-    private let columns = [GridItem(.flexible(), spacing: Spacing.sm), GridItem(.flexible(), spacing: Spacing.sm)]
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: Spacing.sm), count: 3)
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {

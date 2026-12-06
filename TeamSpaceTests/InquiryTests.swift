@@ -107,6 +107,31 @@ final class InquiryTests: XCTestCase {
         XCTAssertEqual(detail.detail?.history.map(\.note), ["NativeOps에 전달"])
     }
 
+    func testReviewInquiryGoesToFounderWithTitleTag() async throws {
+        XCTAssertEqual(InquiryDepartment.selectable.map(\.title), ["NativeOps", "PMO", "FA", "Leader", "Founder", "책임심의"])
+        let container = makeContainer()
+        let compose = container.makeInquiryComposeViewModel(context: .blank)
+        compose.draft.department = .review
+        XCTAssertEqual(compose.draft.department.scopeText, "책임심의 · 책임 있는 판단이 필요한 일 · Founder가 받아요")
+        compose.draft.title = "프로젝트 중단 결정 검토 요청"
+        compose.draft.body = "결정 과정을 다시 봐 주세요."
+        await compose.submit()
+        let submitted = try XCTUnwrap(compose.submitted)
+
+        let mine = container.makeMyInquiriesViewModel()
+        await mine.load()
+        let item = try XCTUnwrap(mine.inquiries.first { $0.id == submitted.id })
+        XCTAssertEqual(item.department, .review, "제목 머리표로 책임심의를 알아봐요")
+        XCTAssertEqual(item.title, "프로젝트 중단 결정 검토 요청", "머리표는 떼고 보여줘요")
+
+        let json = #"{"id":"9","type":"불편 신고","dept":"Founder","title":"[책임심의] 검토","body":"b","anonymous":true,"status":"접수","steps":["2026-12-05T10:00:00+09:00","",""]}"#
+        let decoded = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(json.utf8)).toEntity()
+        XCTAssertEqual(decoded.department, .review)
+        XCTAssertEqual(decoded.title, "검토")
+        let founder = #"{"id":"10","type":"문의","dept":"Founder","title":"질문","body":"b","anonymous":false,"status":"접수"}"#
+        XCTAssertEqual(try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(founder.utf8)).toEntity().department, .founder)
+    }
+
     func testFollowUpIsAddedToSameInquiry() async throws {
         let container = makeContainer()
         let detail = container.makeInquiryDetailViewModel(inquiryId: 42)

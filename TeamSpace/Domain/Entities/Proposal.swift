@@ -68,7 +68,7 @@ struct ProposalDraft: Equatable, Codable, Sendable {
     static let titleLimit = 60
     static let bodyLimit = 2_000
     /// 12-3 대상 부서
-    static let departments = ["NativeOps", "PMO", "FA", "Design"]
+    static let departments = ["NativeOps", "PMO", "FA", "Design", "Founder"]
 
     var department = "NativeOps"
     var title = ""
