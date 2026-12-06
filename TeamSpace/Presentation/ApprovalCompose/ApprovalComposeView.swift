@@ -4,6 +4,7 @@ import SwiftUI
 enum ApprovalComposeKind: String, CaseIterable, Identifiable {
     case expense
     case staffing
+    case projectApproval
     case projectRequest
     case operationRequest
     case etcDocument
@@ -14,6 +15,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return "비용 승인 요청"
         case .staffing: return "프로젝트 인력 지원"
+        case .projectApproval: return "프로젝트 승인 요청"
         case .projectRequest: return "프로젝트 관련 요청서"
         case .operationRequest: return "운영 관련 요청서"
         case .etcDocument: return "기타 내부 문서"
@@ -24,6 +26,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return "물품 · 도구 구독 · 외부 비용"
         case .staffing: return "필요한 직군과 인원 배정"
+        case .projectApproval: return "새 프로젝트 · 최종 승인되면 목록에 등록"
         case .projectRequest: return "일정 변경 · 예산 · 인원 조정"
         case .operationRequest: return "물품 · 시설 · 행사 · 규정"
         case .etcDocument: return "자유 양식 보고 · 공유"
@@ -34,6 +37,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return .wallet
         case .staffing: return .users
+        case .projectApproval: return .clipboardCheck
         case .projectRequest: return .calendar
         case .operationRequest: return .settings
         case .etcDocument: return .file
@@ -130,6 +134,10 @@ struct ApprovalComposeView: View {
             let viewModel = container.makeStaffingRequestViewModel()
             let _ = editing.map(viewModel.prefill)
             StaffingRequestSheet(viewModel: viewModel, onFinish: onFinish)
+        case .projectApproval:
+            let viewModel = container.makeProjectApprovalViewModel()
+            let _ = editing.map(viewModel.prefill)
+            ProjectApprovalSheet(viewModel: viewModel, onFinish: onFinish)
         case .projectRequest, .operationRequest, .etcDocument:
             let formKind: RequestFormKind = kind == .projectRequest ? .project : kind == .operationRequest ? .operation : .etc
             let viewModel = container.makeRequestFormViewModel(kind: formKind, initialTitle: formKind == .etc ? templateTitle ?? "" : "")

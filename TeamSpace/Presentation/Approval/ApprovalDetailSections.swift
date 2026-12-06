@@ -195,6 +195,7 @@ extension ApprovalKind {
         case .expense: return "비용 승인"
         case .staffing: return "프로젝트 인력 지원"
         case .projectRequest: return "프로젝트 관련 요청서"
+        case .projectApproval: return "프로젝트 승인 요청"
         case .operationRequest: return "운영 관련 요청서"
         case .other: return "기타 내부 문서"
         case .unknown: return "결재"

@@ -21,7 +21,7 @@ struct AppRouteView: View {
              .financeAccess, .financeProjectAmounts, .receiptCompose, .receiptEdit,
              .contractInfoEdit:
             financeScreen
-        case .approvalDetail, .approvalCompose, .approvalEdit, .librarySearch, .templateDetail, .templateCompose:
+        case .approvalDetail, .approvalCompose, .projectApprovalCompose, .approvalEdit, .librarySearch, .templateDetail, .templateCompose:
             documentScreen
         case .workspaceDashboard, .workspaceTodos, .workspaceDocuments, .workspaceDrafts, .workspaceProjects, .workspaceProjectList,
              .workspaceSchedules, .scheduleCompose, .scheduleEdit, .workspaceScheduleDetail, .workspaceMyPosts, .workspaceMyProposals, .workspaceActivity:
@@ -136,6 +136,8 @@ struct AppRouteView: View {
             } else {
                 InfoBanner(message: "아직 지원하지 않는 템플릿이에요.", icon: .infoCircle, style: .muted)
             }
+        case .projectApprovalCompose:
+            ApprovalComposeView(container: container, onNavigate: onNavigate, initialKind: .projectApproval)
         default:
             ApprovalComposeView(container: container, onNavigate: onNavigate)
         }
