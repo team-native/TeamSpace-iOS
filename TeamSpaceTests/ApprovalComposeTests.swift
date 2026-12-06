@@ -83,6 +83,41 @@ final class ApprovalComposeTests: XCTestCase {
         XCTAssertEqual(draft.staff, [:])
     }
 
+    func testDueWithoutYearPicksNearestYear() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 6)))
+        let next = try XCTUnwrap(ServerProjectDTO.dueDate("01.02 납품", year: nil, calendar: calendar, now: now))
+        XCTAssertEqual(calendar.component(.year, from: next), 2027, "12월에 1월 마감이면 다음 해")
+        let past = try XCTUnwrap(ServerProjectDTO.dueDate("11.20 납품", year: nil, calendar: calendar, now: now))
+        XCTAssertEqual(calendar.component(.year, from: past), 2026)
+    }
+
+    func testProjectIdIsSentAsIntOrNull() throws {
+        let projects = [
+            ProjectSummary.stub(id: "12", name: "Book-on"),
+            ProjectSummary.stub(id: "moss", name: "MoSS"),
+            ProjectSummary.stub(id: "13", name: "Book-on")
+        ]
+        let options = ApprovalProjectOption.options(from: projects)
+        XCTAssertEqual(options.map(\.name), ["Book-on", "MoSS"], "이름이 같으면 한 번만")
+        XCTAssertEqual(options.serverId(named: "Book-on"), 12)
+        XCTAssertNil(options.serverId(named: "MoSS"), "숫자 id 가 아니면 보내지 않아요")
+
+        func object(_ projectId: Int?) throws -> [String: Any] {
+            let draft = DocumentDraft(kind: .expense, title: "구매", amount: 250_000, fields: [], reason: "이유", attachmentNames: [], projectId: projectId)
+            let data = try JSONEncoder().encode(ServerApprovalCreateRequestDTO(draft, submit: true))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        XCTAssertEqual(try object(12)["projectId"] as? Int, 12)
+        XCTAssertTrue(try object(nil)["projectId"] is NSNull, "고르지 않으면 null (빈 문자열은 422)")
+        let patch = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ServerApprovalCreateRequestDTO(
+            DocumentDraft(kind: .expense, title: "구매", amount: 1, fields: [], reason: "r", attachmentNames: [], projectId: 7), submit: true
+        ).patch)) as? [String: Any]
+        XCTAssertEqual(patch?["projectId"] as? Int, 7)
+        XCTAssertNil(patch?["kind"])
+    }
+
     func testSubmitValidation() {
         let draft = DocumentDraft(kind: .expense, title: "구매", amount: 0, fields: [], reason: "이유", attachmentNames: [])
         XCTAssertEqual(SubmitDocumentUseCase.validationMessage(for: draft), "요청 금액을 입력해 주세요.")
@@ -93,6 +128,9 @@ final class ApprovalComposeTests: XCTestCase {
     func testStaffingSubmit() async throws {
         let container = makeContainer()
         let viewModel = container.makeStaffingRequestViewModel()
+        XCTAssertFalse(viewModel.canSubmit)
+        await viewModel.loadProjects()
+        XCTAssertFalse(viewModel.project.isEmpty, "프로젝트 목록(GET /projects)에서 첫 프로젝트를 골라요")
         viewModel.role = .design
         viewModel.changeHeadcount(by: 1)
         viewModel.changeHeadcount(by: -5)
@@ -173,5 +211,14 @@ final class RequestFormTests: XCTestCase {
         XCTAssertEqual(viewModel.kind.approvalLine.count, 2, "기타 문서는 1차 · 2차 결재")
         let saved = await viewModel.saveDraft()
         XCTAssertTrue(saved)
+    }
+}
+
+private extension ProjectSummary {
+    static func stub(id: String, name: String) -> ProjectSummary {
+        ProjectSummary(
+            id: id, name: name, summary: "", department: "", pmName: "", memberCount: 0, status: .inProgress,
+            startDate: nil, endDate: nil, progress: 0, openings: [], resultNote: nil, updatedAt: Date()
+        )
     }
 }

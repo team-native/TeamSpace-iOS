@@ -636,11 +636,11 @@ extension DIContainer {
     }
 
     func makeExpenseRequestViewModel() -> ExpenseRequestViewModel {
-        ExpenseRequestViewModel(submitDocumentUseCase: submitDocumentUseCase)
+        ExpenseRequestViewModel(submitDocumentUseCase: submitDocumentUseCase, fetchProjectsUseCase: fetchProjectsUseCase)
     }
 
     func makeStaffingRequestViewModel() -> StaffingRequestViewModel {
-        StaffingRequestViewModel(submitDocumentUseCase: submitDocumentUseCase)
+        StaffingRequestViewModel(submitDocumentUseCase: submitDocumentUseCase, fetchProjectsUseCase: fetchProjectsUseCase)
     }
 
     func makeRequestFormViewModel(kind: RequestFormKind, initialTitle: String = "") -> RequestFormViewModel {

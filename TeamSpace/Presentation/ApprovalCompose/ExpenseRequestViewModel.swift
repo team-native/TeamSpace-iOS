@@ -20,11 +20,33 @@ final class ExpenseRequestViewModel {
     /// 고치는 중인 결재 (작성 중 · 반려). nil 이면 새로 올려요.
     private(set) var documentId: Int?
 
-    private let submitDocumentUseCase: SubmitDocumentUseCase
+    /// 고를 수 있는 프로젝트 (GET /projects)
+    private(set) var projects: [ApprovalProjectOption] = []
 
-    init(submitDocumentUseCase: SubmitDocumentUseCase, now: Date = Date()) {
+    private let submitDocumentUseCase: SubmitDocumentUseCase
+    private let fetchProjectsUseCase: FetchProjectsUseCase?
+
+    init(submitDocumentUseCase: SubmitDocumentUseCase, fetchProjectsUseCase: FetchProjectsUseCase? = nil, now: Date = Date()) {
         self.submitDocumentUseCase = submitDocumentUseCase
+        self.fetchProjectsUseCase = fetchProjectsUseCase
         self.useDate = now
+    }
+
+    /// 프로젝트 목록 — 못 불러와도 작성은 계속할 수 있어요.
+    func loadProjects() async {
+        guard let fetchProjectsUseCase, projects.isEmpty else { return }
+        do {
+            projects = ApprovalProjectOption.options(from: try await fetchProjectsUseCase.execute())
+        } catch {
+            AppLog.record(error, context: "approval.expense.projects")
+        }
+    }
+
+    /// 고른 프로젝트 이름 + 지금 값 (고치는 중인 옛 이름도 남겨요)
+    var projectNames: [String] {
+        var names = projects.map(\.name)
+        if !project.isEmpty && !names.contains(project) { names.append(project) }
+        return names
     }
 
     /// 작성 중 · 반려된 결재를 고칠 때 기존 내용을 채워요.
@@ -77,7 +99,8 @@ final class ExpenseRequestViewModel {
             amount: amount,
             fields: fields,
             reason: reason,
-            attachmentNames: attachmentNames
+            attachmentNames: attachmentNames,
+            projectId: projects.serverId(named: project)
         )
     }
 

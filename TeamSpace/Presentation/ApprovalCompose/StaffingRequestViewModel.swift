@@ -5,11 +5,11 @@ import Observation
 @Observable
 @MainActor
 final class StaffingRequestViewModel {
-    /// 고를 수 있는 프로젝트 — 프로젝트 목록 API(08) 연결 전까지 임시 목록
-    let projects = ["Book-on", "Native 팀스페이스", "MoSS"]
+    /// 고를 수 있는 프로젝트 (GET /projects)
+    private(set) var projects: [ApprovalProjectOption] = []
     static let headcountRange = 1...10
 
-    var project = "Book-on"
+    var project = ""
     var role: StaffingRole = .iOS
     private(set) var headcount = 1
     var startMonth: Date
@@ -22,9 +22,11 @@ final class StaffingRequestViewModel {
     private(set) var documentId: Int?
 
     private let submitDocumentUseCase: SubmitDocumentUseCase
+    private let fetchProjectsUseCase: FetchProjectsUseCase?
 
-    init(submitDocumentUseCase: SubmitDocumentUseCase, now: Date = Date()) {
+    init(submitDocumentUseCase: SubmitDocumentUseCase, fetchProjectsUseCase: FetchProjectsUseCase? = nil, now: Date = Date()) {
         self.submitDocumentUseCase = submitDocumentUseCase
+        self.fetchProjectsUseCase = fetchProjectsUseCase
         let calendar = Calendar.current
         let thisMonth = calendar.startOfMonth(for: now)
         self.startMonth = calendar.date(byAdding: .month, value: 1, to: thisMonth) ?? thisMonth
@@ -44,13 +46,30 @@ final class StaffingRequestViewModel {
         reason = detail.reason
     }
 
+    /// 프로젝트 목록을 불러오고, 아직 안 골랐으면 첫 프로젝트를 골라요.
+    func loadProjects() async {
+        guard let fetchProjectsUseCase, projects.isEmpty else { return }
+        do {
+            projects = ApprovalProjectOption.options(from: try await fetchProjectsUseCase.execute())
+            if project.isEmpty { project = projects.first?.name ?? "" }
+        } catch {
+            AppLog.record(error, context: "approval.staffing.projects")
+        }
+    }
+
+    var projectNames: [String] {
+        var names = projects.map(\.name)
+        if !project.isEmpty && !names.contains(project) { names.append(project) }
+        return names
+    }
+
     /// "11월 ~ 12월"
     var periodText: String {
         "\(TSFormat.month(startMonth)) ~ \(TSFormat.month(endMonth))"
     }
 
     var canSubmit: Bool {
-        !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSubmitting
+        !project.isEmpty && !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isSubmitting
     }
 
     func changeHeadcount(by delta: Int) {
@@ -76,7 +95,8 @@ final class StaffingRequestViewModel {
                 ApprovalField(title: "투입 기간", value: "\(Self.monthText(startMonth)) ~ \(Self.monthText(endMonth))")
             ],
             reason: reason,
-            attachmentNames: []
+            attachmentNames: [],
+            projectId: projects.serverId(named: project)
         )
     }
 
