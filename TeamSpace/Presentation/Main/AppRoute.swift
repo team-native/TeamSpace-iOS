@@ -10,6 +10,7 @@ enum AppRoute: Hashable {
     case notificationTroubleshoot   // 02-7
     // 03 팀원
     case memberDirectory            // 목록 · 조직도
+    case nativeHistory              // Native 연혁 (웹 /inhouse/history)
     case memberDetail(id: String)
     // 04 재무
     case financeContractLedger      // 04-3 수금 내역

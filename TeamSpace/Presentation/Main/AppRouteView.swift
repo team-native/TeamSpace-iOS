@@ -17,6 +17,8 @@ struct AppRouteView: View {
             notificationScreen
         case .memberDirectory, .memberDetail:
             memberScreen
+        case .nativeHistory:
+            NativeHistoryView()
         case .financeContractLedger, .financeContractDetail, .financeMonthlyFlow, .financeComposition,
              .financeAccess, .financeProjectAmounts, .receiptCompose, .receiptEdit,
              .contractInfoEdit:

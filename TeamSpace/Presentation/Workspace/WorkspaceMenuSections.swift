@@ -125,7 +125,8 @@ struct WorkspaceMenuList: View {
             ("팀 게시판", .board),
             ("프로젝트", .workspaceProjectList),
             ("참여 프로젝트", .workspaceProjects),
-            ("예정된 일정", .workspaceSchedules)
+            ("예정된 일정", .workspaceSchedules),
+            ("Native 연혁", .nativeHistory)
         ]
         if canAnswerInquiry {
             rows.append(("문의 받은함", .inquiryInbox))
