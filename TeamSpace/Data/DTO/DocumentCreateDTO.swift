@@ -36,6 +36,7 @@ struct ServerApprovalCreateRequestDTO: Encodable, Equatable {
         switch draft.kind {
         case .expense: type = field("비용 유형")
         case .staffing: type = ""
+        case .projectApproval: type = field("구분")
         default: type = field("요청 종류", "요청 분류")
         }
         title = draft.title
@@ -142,6 +143,7 @@ extension ApprovalKind {
         case .expense: return "비용 승인"
         case .staffing: return "인력 지원"
         case .projectRequest: return "프로젝트 요청"
+        case .projectApproval: return "프로젝트 승인"
         case .operationRequest: return "운영 요청"
         case .other, .unknown: return "기타 내부 문서"
         }

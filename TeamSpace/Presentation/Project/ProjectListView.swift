@@ -29,6 +29,7 @@ struct ProjectListView: View {
                 content
                 Button("내 참여 신청 현황") { onNavigate(.myApplications) }
                     .buttonStyle(.tsSecondary)
+                ProjectApprovalBanner { onNavigate(.projectApprovalCompose) }
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.bottom, Spacing.xxxl)
@@ -163,5 +164,33 @@ struct ProjectCard: View {
 #Preview {
     NavigationStack {
         ProjectListView(viewModel: DIContainer.preview().makeProjectListViewModel(), onNavigate: { _ in })
+    }
+}
+
+/// 08-1 아래 — 새 프로젝트는 결재로 승인받아 올려요.
+private struct ProjectApprovalBanner: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: Spacing.md) {
+                IconTile(icon: .clipboardCheck, iconSize: .xlLarge, tileSize: 42)
+                VStack(alignment: .leading, spacing: Spacing.xxxs) {
+                    Text("프로젝트 승인 요청")
+                        .tsFont(.calloutBold)
+                        .foregroundStyle(Color.tsInk)
+                    Text("결재로 올리고, 최종 승인되면 전체 프로젝트에 올라가요.")
+                        .tsFont(.caption)
+                        .foregroundStyle(Color.tsInk3)
+                }
+                Spacer(minLength: 0)
+                TSIcon.chevronRight.sized(.mdLarge)
+                    .foregroundStyle(Color.tsInk3)
+            }
+            .padding(Spacing.lg)
+            .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

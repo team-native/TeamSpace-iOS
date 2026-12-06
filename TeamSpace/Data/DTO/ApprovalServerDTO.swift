@@ -120,6 +120,7 @@ struct ServerApprovalDTO: Decodable {
         case "비용 승인": return .expense
         case "인력 지원": return .staffing
         case "프로젝트 요청": return .projectRequest
+        case "프로젝트 승인": return .projectApproval
         case "운영 요청": return .operationRequest
         case "기타 내부 문서": return .other
         default: return .unknown
@@ -209,6 +210,8 @@ struct ServerApprovalDTO: Decodable {
             pairs = [("비용 유형", type), ("프로젝트", project), ("사용 예정일", useDate)]
         case .staffing:
             pairs = [("프로젝트", project), ("필요 인원", type), ("투입 기간", period)]
+        case .projectApproval:
+            pairs = [("구분", type), ("기간", period)]
         default:
             pairs = [("프로젝트", project), ("사용 예정일", useDate)]
         }

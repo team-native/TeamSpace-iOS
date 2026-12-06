@@ -89,6 +89,7 @@ final class MockApprovalStore: @unchecked Sendable {
 
     private static let kindNames = [
         "EXPENSE": "비용 승인", "STAFFING": "인력 지원", "PROJECT_REQUEST": "프로젝트 요청",
+        "PROJECT_APPROVAL": "프로젝트 승인",
         "OPERATION_REQUEST": "운영 요청", "ETC": "기타 내부 문서"
     ]
     private static let statusNames = [
@@ -278,7 +279,7 @@ final class MockApprovalStore: @unchecked Sendable {
             if kind == "STAFFING", (body["staff"] as? [String: Any] ?? [:]).isEmpty {
                 return .failure(.invalid("지원할 직군과 인원을 입력해주세요."))
             }
-            if ["PROJECT_REQUEST", "OPERATION_REQUEST", "ETC"].contains(kind), reason.trimmingCharacters(in: .whitespaces).isEmpty {
+            if ["PROJECT_REQUEST", "PROJECT_APPROVAL", "OPERATION_REQUEST", "ETC"].contains(kind), reason.trimmingCharacters(in: .whitespaces).isEmpty {
                 return .failure(.invalid("요청 사유를 입력해주세요."))
             }
         }

@@ -643,6 +643,10 @@ extension DIContainer {
         StaffingRequestViewModel(submitDocumentUseCase: submitDocumentUseCase, fetchProjectsUseCase: fetchProjectsUseCase)
     }
 
+    func makeProjectApprovalViewModel() -> ProjectApprovalViewModel {
+        ProjectApprovalViewModel(submitDocumentUseCase: submitDocumentUseCase)
+    }
+
     func makeRequestFormViewModel(kind: RequestFormKind, initialTitle: String = "") -> RequestFormViewModel {
         RequestFormViewModel(kind: kind, submitDocumentUseCase: submitDocumentUseCase, initialTitle: initialTitle)
     }
