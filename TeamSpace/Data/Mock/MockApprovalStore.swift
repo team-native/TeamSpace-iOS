@@ -306,7 +306,7 @@ final class MockApprovalStore: @unchecked Sendable {
     /// status 결재 대기면 결재선을 새로 만들어 '검토 중', 작성 중이면 기안만 남겨요. 응답은 상세 한 건.
     func update(id: Int, body: [String: Any], now: Date = Date()) -> Result<String, UpdateError> {
         let allowed: Set<String> = [
-            "title", "type", "amount", "status", "project", "useDate", "reason", "files", "staff",
+            "title", "type", "amount", "status", "project", "projectId", "useDate", "reason", "files", "staff",
             "period", "details", "schedule", "budget", "personnel", "costType", "templateSlug"
         ]
         if let unknown = body.keys.first(where: { !allowed.contains($0) }) {

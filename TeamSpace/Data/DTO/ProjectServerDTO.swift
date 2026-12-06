@@ -61,12 +61,19 @@ struct ServerProjectDTO: Decodable {
         return (start, end)
     }
 
-    /// "11.20 납품" → 그날 (연도는 기간 끝 해, 없으면 올해)
-    static func dueDate(_ text: String?, year: Int?, calendar: Calendar = .current) -> Date? {
+    /// "11.20 납품" → 그날 (연도는 기간 끝 해, 없으면 오늘과 가장 가까운 해 — 12월에 "01.02" 면 다음 해)
+    static func dueDate(_ text: String?, year: Int?, calendar: Calendar = .current, now: Date = Date()) -> Date? {
         guard let text else { return nil }
         let numbers = text.prefix(5).split(separator: ".").compactMap { Int($0) }
         guard numbers.count == 2 else { return nil }
-        return calendar.date(from: DateComponents(year: year ?? calendar.component(.year, from: Date()), month: numbers[0], day: numbers[1]))
+        if let year {
+            return calendar.date(from: DateComponents(year: year, month: numbers[0], day: numbers[1]))
+        }
+        let thisYear = calendar.component(.year, from: now)
+        let candidates = [thisYear - 1, thisYear, thisYear + 1].compactMap {
+            calendar.date(from: DateComponents(year: $0, month: numbers[0], day: numbers[1]))
+        }
+        return candidates.min { abs($0.timeIntervalSince(now)) < abs($1.timeIntervalSince(now)) }
     }
 
     func toEntity(calendar: Calendar = .current) -> ProjectSummary {

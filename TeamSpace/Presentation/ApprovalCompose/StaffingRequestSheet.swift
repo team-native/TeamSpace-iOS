@@ -36,6 +36,7 @@ struct StaffingRequestSheet: View {
             .background(Color.tsSurface)
         }
         .background(Color.tsSurface)
+        .task { await viewModel.loadProjects() }
         .sheet(isPresented: $viewModel.isPeriodPickerPresented) {
             MonthRangePickerSheet(start: viewModel.startMonth, end: viewModel.endMonth) { start, end in
                 viewModel.setPeriod(start: start, end: end)
@@ -62,7 +63,7 @@ private struct StaffingFormFields: View {
         ComposeField(label: "프로젝트", height: 50) {
             Menu {
                 Picker("프로젝트", selection: $viewModel.project) {
-                    ForEach(viewModel.projects, id: \.self) { Text($0).tag($0) }
+                    ForEach(viewModel.projectNames, id: \.self) { Text($0).tag($0) }
                 }
             } label: {
                 ComposeValueLabel(value: viewModel.project, placeholder: "선택해 주세요")
