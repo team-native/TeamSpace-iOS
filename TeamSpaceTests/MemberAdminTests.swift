@@ -172,3 +172,53 @@ final class MemberAdminTests: XCTestCase {
         XCTAssertEqual(String(decoding: body, as: UTF8.self), #"{"memberId":"member-02"}"#)
     }
 }
+
+/// 가입 전 구성원 삭제 — DELETE /admin/users/{member-XX} (백엔드 #27)
+final class PendingMemberRemovalTests: XCTestCase {
+    private let admin = AuthUser(id: 1, name: "이시우", roles: [.admin])
+    private let pending = ManagedMember(
+        id: "member-31", organizationId: "member-31", name: "새 구성원", email: "", department: "iOS",
+        roles: [], isActive: true, hasAccount: false, isLinked: false
+    )
+
+    func testRemovesByOrganizationId() async throws {
+        let repository = DeleteRecordingRepository()
+        try await MemberAdminUseCase(repository: repository).removeOrganizationMember(pending, user: admin)
+        let deleted = await repository.deleted
+        XCTAssertEqual(deleted, ["member-31"])
+    }
+
+    func testOldServerShowsFriendlyMessage() async {
+        let repository = DeleteRecordingRepository(error: .notFound("사용자를 찾을 수 없습니다."))
+        do {
+            try await MemberAdminUseCase(repository: repository).removeOrganizationMember(pending, user: admin)
+            XCTFail("실패해야 해요")
+        } catch {
+            XCTAssertEqual(error as? AppError, .invalidInput("서버에서 아직 가입 전 구성원을 지울 수 없어요."))
+        }
+    }
+
+    func testAccountsUseAccountDelete() async {
+        let account = ManagedMember(id: "7", organizationId: "member-07", name: "a", email: "a@b.c", department: "", roles: [.member], isActive: true, hasAccount: true, isLinked: true)
+        do {
+            try await MemberAdminUseCase(repository: DeleteRecordingRepository()).removeOrganizationMember(account, user: admin)
+            XCTFail("계정이 있으면 계정 삭제로 해요")
+        } catch {}
+    }
+}
+
+private actor DeleteRecordingRepository: MemberAdminRepository {
+    private(set) var deleted: [String] = []
+    private let error: AppError?
+
+    init(error: AppError? = nil) { self.error = error }
+
+    func fetchMembers() async throws -> [ManagedMember] { [] }
+    func changeRole(userId: String, role: UserRole) async throws -> [UserRole] { [role] }
+    func update(userId: String, isActive: Bool?, department: String?, organizationId: String?) async throws {}
+    func create(_ draft: NewMemberDraft) async throws -> CreatedMember { throw AppError.unknown("x") }
+    func delete(userId: String) async throws {
+        if let error { throw error }
+        deleted.append(userId)
+    }
+}
