@@ -16,7 +16,7 @@ struct MyProposalsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    WorkspacePageTitle(eyebrow: "내가 작성한 운영 제안", title: "내 제안이 바꾸는 팀의 일상")
+                    WorkspacePageTitle(title: "내 제안이 바꾸는 팀의 일상", subtitle: "내가 작성한 운영 제안")
                     Text(viewModel.subtitle)
                         .tsFont(.footnote)
                         .foregroundStyle(Color.tsInk2)

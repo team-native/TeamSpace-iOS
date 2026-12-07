@@ -18,9 +18,6 @@ struct ApprovalListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(viewModel.eyebrow)
-                        .tsFont(.micro)
-                        .foregroundStyle(viewModel.tab == .mine ? Color.tsInk3 : Color.tsPrimary)
                     Text(viewModel.headline)
                         .tsFont(.title2)
                         .foregroundStyle(Color.tsInk)

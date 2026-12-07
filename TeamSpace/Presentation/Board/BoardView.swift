@@ -1,44 +1,55 @@
 import SwiftUI
 
 /// 10-1 팀 게시판 (Figma 수정본) — 검색 · 기간 · 분류 · 고정 공지 · 게시글 · 인기글 · 운영 제안 · 내 기록
+/// 커뮤니티 탭 첫 화면으로 쓸 때는 웹 /inhouse/community 처럼 위에 메뉴 카드가 붙어요.
 struct BoardView: View {
     @State private var viewModel: BoardViewModel
     @State private var isShowingPeriodSheet = false
     private let onNavigate: (AppRoute) -> Void
+    private let isCommunityRoot: Bool
 
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: BoardViewModel, onNavigate: @escaping (AppRoute) -> Void) {
+    init(viewModel: BoardViewModel, onNavigate: @escaping (AppRoute) -> Void, isCommunityRoot: Bool = false) {
         _viewModel = State(initialValue: viewModel)
         self.onNavigate = onNavigate
+        self.isCommunityRoot = isCommunityRoot
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
+                if isCommunityRoot {
+                    CommunityHeader()
+                    CommunityMenuStrip(selection: .board, onNavigate: onNavigate)
+                }
                 BoardSearchEntry { onNavigate(.boardSearch) }
                 BoardPeriodBar(
                     selection: viewModel.period,
                     onSelect: { viewModel.selectPeriod($0) },
                     onCustom: { isShowingPeriodSheet = true }
                 )
-                WorkspacePageTitle(eyebrow: "• TEAMSPACE · 팀 게시판", title: "함께 나누는 생각이\n팀을 더 나아지게 해요.")
+                if !isCommunityRoot {
+                    WorkspacePageTitle(title: "함께 나누는 생각이\n팀을 더 나아지게 해요.")
+                }
                 BoardInquiryBanner { onNavigate(.inquiryCompose(.blank)) }
                 content
             }
             .padding(.horizontal, Spacing.screen)
-            .padding(.bottom, 96)
+            .padding(.bottom, isCommunityRoot ? Spacing.tabBarInset + 40 : 96)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "팀 게시판", onBack: { dismiss() })
-                .padding(.horizontal, Spacing.screen)
-                .padding(.bottom, Spacing.sm)
-                .background(Color.tsBackground)
+            if !isCommunityRoot {
+                TSNavigationBar(title: "팀 게시판", onBack: { dismiss() })
+                    .padding(.horizontal, Spacing.screen)
+                    .padding(.bottom, Spacing.sm)
+                    .background(Color.tsBackground)
+            }
         }
         .overlay(alignment: .bottomTrailing) {
             BoardWriteButton { onNavigate(.postCompose) }
                 .padding(.trailing, Spacing.screen)
-                .padding(.bottom, Spacing.lg)
+                .padding(.bottom, isCommunityRoot ? Spacing.tabBarInset - Spacing.md : Spacing.lg)
         }
         .sheet(isPresented: $isShowingPeriodSheet) {
             BoardPeriodSheet(period: viewModel.period) { viewModel.selectPeriod($0) }

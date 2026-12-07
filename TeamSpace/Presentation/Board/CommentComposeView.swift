@@ -59,7 +59,7 @@ struct CommentComposeView: View {
         case .failed(let error):
             ErrorStateView(message: error.userMessage) { Task { await viewModel.load() } }
         case .loaded(let detail):
-            WorkspacePageTitle(eyebrow: "다른 팀원들에게 자유롭게 생각을 들려주세요", title: detail.post.title)
+            WorkspacePageTitle(title: detail.post.title, subtitle: "다른 팀원들에게 자유롭게 생각을 들려주세요")
             CommentOriginCard(originText: viewModel.originText, excerpt: detail.post.excerpt)
             CommentAuthorModeSection(viewModel: viewModel)
             CommentPreviewCard(viewModel: viewModel)

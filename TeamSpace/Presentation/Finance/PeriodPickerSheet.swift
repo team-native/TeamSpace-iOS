@@ -46,8 +46,11 @@ struct PeriodPickerSheet: View {
                 }
             }
             .pickerStyle(.wheel)
+            .padding(.horizontal, Spacing.md)
         }
-        .background(Color.tsSurface)
+        .padding(.top, Spacing.sm)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(Color.tsSurface.ignoresSafeArea())
     }
 
     private var selectedDate: Date {

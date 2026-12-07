@@ -38,6 +38,8 @@ struct FinanceView: View {
             }
             .presentationDetents([.height(324)])
             .presentationDragIndicator(.hidden)
+            .presentationBackground(Color.tsSurface)
+            .presentationCornerRadius(Radius.sheet)
         }
     }
 

@@ -16,7 +16,7 @@ struct InquiryComposeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.xl) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    WorkspacePageTitle(eyebrow: "공식 채널", title: "더 나은 운영을 위한 목소리")
+                    WorkspacePageTitle(title: "더 나은 운영을 위한 목소리")
                     Text("게시판에 공개되지 않고 담당 부서에 직접 전달돼요.")
                         .tsFont(.footnote)
                         .foregroundStyle(Color.tsInk3)

@@ -15,7 +15,7 @@ struct MyPostsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                WorkspacePageTitle(eyebrow: "내가 쓴 글을 한눈에 볼 수 있어요", title: "내가 남긴 이야기")
+                WorkspacePageTitle(title: "내가 남긴 이야기", subtitle: "내가 쓴 글을 한눈에 볼 수 있어요")
                 HStack(spacing: Spacing.xs) {
                     ForEach(MyPostsTab.allCases, id: \.self) { tab in
                         FilterChip(title: viewModel.title(for: tab), isSelected: viewModel.tab == tab) { viewModel.tab = tab }

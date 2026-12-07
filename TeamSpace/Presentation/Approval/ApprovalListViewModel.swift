@@ -67,10 +67,6 @@ final class ApprovalListViewModel {
         }
     }
 
-    var eyebrow: String {
-        tab == .mine ? "APPROVAL · 결재 현황" : "APPROVAL · 받은 결재"
-    }
-
     func load() async {
         if state.value == nil { state = .loading }
         do {

@@ -54,15 +54,7 @@ struct HomeGreeting: View {
     let message: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            HStack(spacing: 5) {
-                Circle()
-                    .fill(Color.tsPrimary)
-                    .frame(width: 5, height: 5)
-                Text("NATIVE TEAMSPACE")
-                    .tsFont(.micro)
-                    .foregroundStyle(Color.tsInk2)
-            }
+        VStack(alignment: .leading, spacing: Spacing.sm) {
             Text("Native의 일을\n한곳에서.")
                 .tsFont(.title3)
                 .foregroundStyle(Color.tsInk)
