@@ -66,8 +66,8 @@ struct MainTabView: View {
                 onNavigate: { push($0, in: .finance) },
                 onSelectTab: { selectedTab = $0 }
             )
-        case .approval:
-            ApprovalListView(viewModel: container.makeApprovalListViewModel(), onNavigate: { push($0, in: .approval) })
+        case .community:
+            CommunityHubView(user: user, onNavigate: { push($0, in: .community) })
         case .documents:
             LibraryView(viewModel: container.makeLibraryViewModel(), onNavigate: { push($0, in: .documents) })
         case .workspace:

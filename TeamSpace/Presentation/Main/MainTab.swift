@@ -1,10 +1,10 @@
 import Foundation
 
-/// 하단 탭 (Figma 04-1 TabBar)
+/// 하단 탭 (Figma 04-1 TabBar) — 웹 헤더처럼 커뮤니티를 탭으로, 결재는 내 공간 안으로
 enum MainTab: String, CaseIterable, Identifiable {
     case home
     case finance
-    case approval
+    case community
     case documents
     case workspace
 
@@ -14,7 +14,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return "홈"
         case .finance: return "재무"
-        case .approval: return "결재"
+        case .community: return "커뮤니티"
         case .documents: return "문서함"
         case .workspace: return "내 공간"
         }
@@ -24,7 +24,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: return .tabHome
         case .finance: return .tabFinance
-        case .approval: return .tabApproval
+        case .community: return .tabCommunity
         case .documents: return .tabDocuments
         case .workspace: return .tabWorkspace
         }

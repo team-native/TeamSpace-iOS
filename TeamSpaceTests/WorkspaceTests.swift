@@ -506,3 +506,29 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(AppAppearance.dark.colorScheme, .dark)
     }
 }
+
+/// 탭 정리 — 결재 탭 대신 커뮤니티, 결재 · 운영 관리는 내 공간 묶음으로
+@MainActor
+final class MainTabLayoutTests: XCTestCase {
+    func testTabsFollowWebHeader() {
+        XCTAssertEqual(MainTab.allCases.map(\.title), ["홈", "재무", "커뮤니티", "문서함", "내 공간"])
+    }
+
+    func testCommunityMenusMatchWeb() {
+        XCTAssertEqual(CommunityMenu.allCases.map(\.title), ["게시판", "운영 제안", "문의·건의", "공지"])
+        XCTAssertEqual(CommunityMenu.allCases.map(\.route), [.board, .proposals, .myInquiries, .notices])
+    }
+
+    func testMemberWorkspaceGroupsHaveApprovalAndNoAdmin() {
+        let groups = WorkspaceMenuGroup.groups(for: AuthUser(id: 1, name: "옥물결", roles: [.member]))
+        XCTAssertEqual(groups.map(\.title), ["내 업무", "팀"])
+        XCTAssertEqual(groups.first?.rows.first?.route, .approvals, "결재는 내 공간 맨 위")
+        XCTAssertFalse(groups.flatMap(\.rows).contains { $0.route == .board }, "게시판은 커뮤니티 탭으로")
+    }
+
+    func testAdminSeesOperationsGroup() {
+        let groups = WorkspaceMenuGroup.groups(for: AuthUser(id: 1, name: "관리자", roles: [.admin]))
+        XCTAssertEqual(groups.last?.title, "운영 관리")
+        XCTAssertTrue(groups.last?.rows.contains { $0.route == .memberAdmin } ?? false)
+    }
+}

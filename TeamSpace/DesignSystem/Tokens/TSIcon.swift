@@ -73,6 +73,10 @@ enum TSIcon: String {
     case tabApproval = "tab-approval"
     case tabDocuments = "tab-documents"
     case tabWorkspace = "tab-workspace"
+    case tabCommunity = "tab-community"
+    // 커뮤니티 메뉴
+    case lightbulb = "lightbulb"
+    case questionCircle = "questionmark.circle"
 
     /// Figma 에서 가져온 SVG 에셋 아이콘
     private static let assetIcons: Set<TSIcon> = [
@@ -81,7 +85,7 @@ enum TSIcon: String {
         .bellRing, .bellOff, .clipboardCheck, .wallet, .megaphone, .infoCircle, .checkSmall, .moon,
         .chevronRight, .arrowRight, .search, .link, .mailOutline, .message, .organization, .lock, .file, .filter,
         .listPlus, .searchX, .cloudAlert, .circleX, .loader,
-        .tabHome, .tabFinance, .tabApproval, .tabDocuments, .tabWorkspace
+        .tabHome, .tabFinance, .tabApproval, .tabDocuments, .tabWorkspace, .tabCommunity
     ]
 
     var image: Image {

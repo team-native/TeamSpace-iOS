@@ -19,6 +19,8 @@ struct AppRouteView: View {
             memberScreen
         case .nativeHistory:
             NativeHistoryView()
+        case .approvals:
+            ApprovalListView(viewModel: container.makeApprovalListViewModel(), onNavigate: onNavigate, showsBackButton: true)
         case .financeContractLedger, .financeContractDetail, .financeMonthlyFlow, .financeComposition,
              .financeAccess, .financeProjectAmounts, .receiptCompose, .receiptEdit,
              .contractInfoEdit:
