@@ -14,17 +14,21 @@ final class ScheduleCalendarViewModel {
 
     private let fetchSchedulesUseCase: FetchSchedulesUseCase
     private let respondScheduleUseCase: RespondScheduleUseCase
+    /// 일정 추가 버튼 (Admin 만 — 서버 require_admin)
+    let canAddSchedule: Bool
     private let calendar: Calendar
     private let now: () -> Date
 
     init(
         fetchSchedulesUseCase: FetchSchedulesUseCase,
         respondScheduleUseCase: RespondScheduleUseCase,
+        canAddSchedule: Bool = false,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
         self.fetchSchedulesUseCase = fetchSchedulesUseCase
         self.respondScheduleUseCase = respondScheduleUseCase
+        self.canAddSchedule = canAddSchedule
         self.calendar = calendar
         self.now = now
         let today = calendar.startOfDay(for: now())
@@ -41,15 +45,30 @@ final class ScheduleCalendarViewModel {
         "\(TSFormat.monthDay(selectedDate)) \(TSFormat.weekday(selectedDate))"
     }
 
-    /// 일요일부터 시작하는 달력 칸
+    /// 일요일부터 시작하는 달력 칸 — 첫 주 앞은 지난달, 마지막 주 뒤는 다음 달 날짜로 채워 7의 배수로 맞춰요.
     var days: [CalendarDay] {
         let leading = (calendar.component(.weekday, from: month) - 1 + 7) % 7
         let count = calendar.range(of: .day, in: .month, for: month)?.count ?? 30
-        let blanks = (0..<leading).map { CalendarDay(id: -$0 - 1, date: nil) }
-        let dates = (0..<count).map { offset in
-            CalendarDay(id: offset + 1, date: calendar.date(byAdding: .day, value: offset, to: month))
+        let trailing = (7 - (leading + count) % 7) % 7
+        return (-leading..<(count + trailing)).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: month) else { return nil }
+            return CalendarDay(id: offset, date: date, isInMonth: offset >= 0 && offset < count)
         }
-        return blanks + dates
+    }
+
+    /// 오늘이 있는 달을 보고 있으면 "오늘" 버튼을 꺼요.
+    var isShowingThisMonth: Bool {
+        calendar.isDate(month, equalTo: now(), toGranularity: .month)
+    }
+
+    /// 오늘이 있는 달로 돌아가고 오늘을 골라요.
+    func showToday() async {
+        let today = calendar.startOfDay(for: now())
+        guard !isShowingThisMonth else { selectedDate = today; return }
+        month = calendar.startOfMonth(for: today)
+        selectedDate = today
+        state = .loading
+        await load()
     }
 
     func events(on date: Date) -> [ScheduleEvent] {

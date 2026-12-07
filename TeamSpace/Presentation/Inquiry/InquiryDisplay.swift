@@ -24,6 +24,8 @@ extension InquiryDepartment {
         case .nativeOps: return "NativeOps"
         case .pmo: return "PMO"
         case .fa: return "FA"
+        case .founder: return "Founder"
+        case .review: return "책임심의"
         case .unknown: return "담당 부서"
         }
     }
@@ -36,6 +38,8 @@ extension InquiryDepartment {
         case .nativeOps: scope = "팀 운영 및 업무 환경"
         case .pmo: scope = "프로젝트 운영과 일정"
         case .fa: scope = "재정 · 정산 · 계약"
+        case .founder: scope = "팀의 최종 결정과 책임"
+        case .review: scope = "책임 있는 판단이 필요한 일 · Founder가 받아요"
         case .unknown: scope = "담당 부서 확인 필요"
         }
         return "\(title) · \(scope)"
@@ -106,7 +110,7 @@ extension InquiryReference {
         switch (kind, id) {
         case (.rule, .some(let id)): return .ruleDetail(id: id)
         case (.rule, .none): return .rules
-        case (.notice, .some(let id)): return .noticeDetail(id: id)
+        case (.notice, .some(let id)): return Int(id).map { .noticeDetail(id: $0) } ?? .notices
         default: return .notices
         }
     }
@@ -123,9 +127,13 @@ struct InquiryComposeContext: Hashable {
     /// 14-5 접근 불가 "NativeOps에 권한 문의"
     static let accessRequest = InquiryComposeContext(department: .nativeOps, title: "[권한 문의] ACCESS-403")
 
-    /// 11-4 "이 답변에 후속 문의하기" · 11-7 "다시 문의하기"
+    /// 11-4 "이 답변에 후속 문의하기"는 같은 문의에 추가 메시지로, 11-7 "다시 문의하기"는 새 문의로 보내요.
     static func followUp(_ inquiry: InquirySummary) -> InquiryComposeContext {
-        InquiryComposeContext(department: inquiry.department, title: "[후속] \(inquiry.title)", followUpOf: inquiry.id)
+        InquiryComposeContext(
+            department: inquiry.department,
+            title: "[후속] \(inquiry.title)",
+            followUpOf: inquiry.status == .answered ? inquiry.id : nil
+        )
     }
 }
 

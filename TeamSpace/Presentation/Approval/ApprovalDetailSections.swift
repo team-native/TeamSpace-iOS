@@ -3,6 +3,7 @@ import SwiftUI
 /// 05-3 내 결재 상세
 struct MyApprovalDetailContent: View {
     let detail: ApprovalDetail
+    var downloader: AttachmentDownloadViewModel?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
@@ -22,7 +23,7 @@ struct MyApprovalDetailContent: View {
         ApprovalInfoCard(fields: detail.fields, reason: detail.reason)
         ApproverLineSection(approvers: detail.approvers)
         if !detail.attachments.isEmpty {
-            AttachmentSection(attachments: detail.attachments)
+            AttachmentSection(attachments: detail.attachments, downloader: downloader)
         }
         CommentSection(comments: detail.comments)
     }
@@ -38,7 +39,7 @@ struct ReviewApprovalContent: View {
         HStack(spacing: Spacing.md) {
             AvatarView(size: 40)
             VStack(alignment: .leading, spacing: Spacing.xxxs) {
-                Text("\(detail.item.requesterName) · \(detail.item.requesterDepartment)")
+                Text(detail.item.requesterText)
                     .tsFont(.calloutBold)
                     .foregroundStyle(Color.tsInk)
                 Text(meta)
@@ -59,6 +60,9 @@ struct ReviewApprovalContent: View {
             }
         }
         ApprovalInfoCard(fields: detail.fields, reason: detail.reason)
+        if !detail.attachments.isEmpty {
+            AttachmentSection(attachments: detail.attachments, downloader: viewModel.attachmentDownloader)
+        }
         if detail.canDecide {
             CommentInputSection(text: $viewModel.commentDraft, isSending: viewModel.isProcessing) {
                 Task { await viewModel.sendComment() }
@@ -80,7 +84,7 @@ struct ApprovalProgressCard: View {
 
     private var reachedIndex: Int {
         switch status {
-        case .draft, .unknown: return 0
+        case .draft, .cancelled, .unknown: return 0
         case .pending: return 1
         case .reviewing: return 2
         case .approved, .rejected: return 3
@@ -153,24 +157,29 @@ struct ApprovalInfoCard: View {
 }
 
 /// 하단 두 버튼 (반려 · 승인하기 / 요청 취소 · 수정하기)
+/// 하단 버튼 두 개 — 한쪽이 nil 이면 남은 버튼만 꽉 차게 보여줘요.
 struct DualButtonBar: View {
-    let leading: (title: String, action: () -> Void)
-    let trailing: (title: String, action: () -> Void)
+    let leading: (title: String, action: () -> Void)?
+    let trailing: (title: String, action: () -> Void)?
     let isLeadingDestructive: Bool
     let isDisabled: Bool
 
     var body: some View {
         HStack(spacing: Spacing.sm + Spacing.xxxs) {
-            Button(action: leading.action) {
-                Text(leading.title)
-                    .tsFont(.bodyBold)
-                    .foregroundStyle(isLeadingDestructive ? Color.tsNegative : Color.tsInk2)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(Color.tsSurface2))
+            if let leading {
+                Button(action: leading.action) {
+                    Text(leading.title)
+                        .tsFont(.bodyBold)
+                        .foregroundStyle(isLeadingDestructive ? Color.tsNegative : Color.tsInk2)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .background(RoundedRectangle(cornerRadius: Radius.xl, style: .continuous).fill(Color.tsSurface2))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
-            Button(trailing.title, action: trailing.action)
-                .buttonStyle(.tsPrimary)
+            if let trailing {
+                Button(trailing.title, action: trailing.action)
+                    .buttonStyle(.tsPrimary)
+            }
         }
         .disabled(isDisabled)
         .padding(.horizontal, Spacing.screen)
@@ -186,6 +195,7 @@ extension ApprovalKind {
         case .expense: return "비용 승인"
         case .staffing: return "프로젝트 인력 지원"
         case .projectRequest: return "프로젝트 관련 요청서"
+        case .projectApproval: return "프로젝트 승인 요청"
         case .operationRequest: return "운영 관련 요청서"
         case .other: return "기타 내부 문서"
         case .unknown: return "결재"

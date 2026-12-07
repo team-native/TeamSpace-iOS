@@ -12,10 +12,13 @@ enum Department: String, UnknownCaseDecodable, Hashable, CaseIterable {
 
     static let unknownCase: Department = .unknown
 
-    /// 계정 요청에서 고를 수 있는 부서
-    static var selectable: [Department] {
-        allCases.filter { $0 != .unknown }
-    }
+    /// 서버 공식 부서(`OFFICIAL_DEPARTMENTS`) — 가입 요청 · 멤버 관리에서 고를 수 있는 값.
+    /// 서버는 이 목록 밖의 부서를 422 로 막아요. 로그인 뒤에는 `GET /departments` 를 먼저 쓰고, 실패하거나
+    /// 로그인 전(가입 요청)일 때 이 값을 써요.
+    static let official: [String] = [
+        "Founder", "NativeOps", "FA", "NativeLab", "IT", "iOS", "Android",
+        "Flutter", "Frontend", "Backend", "DevOps", "Design & Client"
+    ]
 
     /// 화면 표시 이름 — Figma 01-5 소속 부서 선택 기준
     var displayName: String {

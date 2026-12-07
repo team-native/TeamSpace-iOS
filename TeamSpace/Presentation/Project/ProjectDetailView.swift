@@ -6,12 +6,20 @@ struct ProjectDetailView: View {
     private let onNavigate: (AppRoute) -> Void
     /// PM · Admin — 08-7 지원자 검토 버튼
     private let canReviewApplicants: Bool
+    /// Admin — 프로젝트 수정 버튼
+    private let canEdit: Bool
 
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: ProjectDetailViewModel, canReviewApplicants: Bool = false, onNavigate: @escaping (AppRoute) -> Void) {
+    init(
+        viewModel: ProjectDetailViewModel,
+        canReviewApplicants: Bool = false,
+        canEdit: Bool = false,
+        onNavigate: @escaping (AppRoute) -> Void
+    ) {
         _viewModel = State(initialValue: viewModel)
         self.canReviewApplicants = canReviewApplicants
+        self.canEdit = canEdit
         self.onNavigate = onNavigate
     }
 
@@ -24,7 +32,13 @@ struct ProjectDetailView: View {
             .padding(.bottom, Spacing.xxxl)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "프로젝트", onBack: { dismiss() })
+            TSNavigationBar(title: "프로젝트", onBack: { dismiss() }) {
+                if canEdit, let id = viewModel.detail?.project.id {
+                    CircleIconButton(icon: .pencil, accessibilityLabel: "프로젝트 수정", background: .tsSurface, hasBorder: true) {
+                        onNavigate(.projectEdit(id: id))
+                    }
+                }
+            }
                 .padding(.horizontal, Spacing.screen)
                 .padding(.bottom, Spacing.sm)
                 .background(Color.tsBackground)
@@ -60,6 +74,12 @@ struct ProjectDetailView: View {
                         .buttonStyle(.tsSecondary)
                 }
             }
+            if canEdit {
+                Button(detail.project.openings.isEmpty ? "모집 자리 열기" : "모집 자리 관리") {
+                    onNavigate(.projectOpenings(id: detail.project.id))
+                }
+                .buttonStyle(.tsSecondary)
+            }
             ProjectRelatedCard(items: detail.relatedItems) { item in
                 switch item.kind {
                 case .schedule: onNavigate(.projectTimeline(id: detail.project.id))
@@ -90,6 +110,6 @@ struct ProjectDetailView: View {
 
 #Preview {
     NavigationStack {
-        ProjectDetailView(viewModel: DIContainer.preview().makeProjectDetailViewModel(projectId: 1), onNavigate: { _ in })
+        ProjectDetailView(viewModel: DIContainer.preview().makeProjectDetailViewModel(projectId: "book-on"), onNavigate: { _ in })
     }
 }

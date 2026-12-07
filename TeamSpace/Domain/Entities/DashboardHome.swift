@@ -26,7 +26,8 @@ struct ProjectProgress: Equatable, Identifiable, Sendable {
     let id: Int
     let name: String
     let memberCount: Int
-    let dueDate: Date
+    /// 서버 `due` · 기간이 없으면 nil
+    let dueDate: Date?
     /// 0~100
     let progress: Int
 }
@@ -55,4 +56,21 @@ struct NoticePreview: Equatable, Identifiable, Sendable {
     let category: NoticeCategory
     let title: String
     let updatedAt: Date
+    var isPinned = false
+    /// 필독
+    var isImportant = false
+
+    /// 홈 공지 — 고정 · 필독을 먼저, 그다음 최근순으로 5개 (웹 홈과 같아요)
+    static let homeLimit = 5
+
+    static func forHome(_ notices: [NoticePreview]) -> [NoticePreview] {
+        let indexed = notices.enumerated().map { ($0.offset, $0.element) }
+        return indexed.sorted { lhs, rhs in
+            let left = lhs.1.isPinned || lhs.1.isImportant
+            let right = rhs.1.isPinned || rhs.1.isImportant
+            return left != right ? left : lhs.0 < rhs.0
+        }
+        .prefix(homeLimit)
+        .map(\.1)
+    }
 }

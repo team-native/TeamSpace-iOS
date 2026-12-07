@@ -17,7 +17,7 @@ final class AccountRequestViewModelTests: XCTestCase {
         let viewModel = makeContainer().makeAccountRequestViewModel()
         viewModel.form.name = "옥물결"
         viewModel.form.email = "s26043@gsm.hs.kr"
-        viewModel.select(.design)
+        viewModel.select("Design & Client")
         viewModel.form.password = "abcd1234"
         return viewModel
     }
@@ -41,7 +41,7 @@ final class AccountRequestViewModelTests: XCTestCase {
         let receipt = await viewModel.submit()
 
         XCTAssertEqual(receipt?.name, "옥물결")
-        XCTAssertEqual(receipt?.department, .design)
+        XCTAssertEqual(receipt?.department, "Design & Client")
         XCTAssertEqual(receipt?.status, .reviewing)
     }
 
@@ -52,7 +52,17 @@ final class AccountRequestViewModelTests: XCTestCase {
         let receipt = await viewModel.submit()
 
         XCTAssertNil(receipt)
-        XCTAssertEqual(viewModel.errorMessage, "이미 요청된 이메일입니다.")
+        XCTAssertEqual(viewModel.errorMessage, "이미 등록된 이메일입니다.")
+    }
+
+    func testMessageIsLimitedTo200Characters() {
+        let viewModel = filledViewModel()
+
+        viewModel.updateMessage(String(repeating: "가", count: 250))
+
+        XCTAssertEqual(viewModel.form.message.count, 200)
+        XCTAssertEqual(viewModel.messageCountText, "200 / 200")
+        XCTAssertTrue(viewModel.canSubmit, "선택 항목은 비어 있어도, 꽉 차도 요청할 수 있어요")
     }
 
     func testPasswordResetValidatesEmail() async {

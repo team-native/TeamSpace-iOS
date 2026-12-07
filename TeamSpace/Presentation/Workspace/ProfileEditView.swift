@@ -46,12 +46,12 @@ struct ProfileEditView: View {
             ErrorStateView(message: error.userMessage) { Task { await viewModel.load() } }
         case .loaded(let profile):
             VStack(spacing: Spacing.md) {
-                ProfileAvatar(imageData: viewModel.avatarImageData, background: viewModel.avatarBackground)
+                ProfileAvatar(imageData: viewModel.avatarImageData, photo: viewModel.currentPhoto, background: viewModel.avatarBackground)
                 Button("미모티콘 바꾸기") { viewModel.isAvatarMenuPresented = true }
                     .tsFont(.calloutBold)
                     .foregroundStyle(Color.tsOnPrimary)
                     .padding(.horizontal, Spacing.lg)
-                    .frame(height: 36)
+                    .frame(minHeight: 36)
                     .background(Color.tsPrimary, in: Capsule())
                     .buttonStyle(.plain)
             }
@@ -85,7 +85,7 @@ private struct ProfileEditTopBar: View {
                     .tsFont(.calloutBold)
                     .foregroundStyle(Color.tsOnPrimary)
                     .padding(.horizontal, Spacing.md + Spacing.xxxs)
-                    .frame(height: 32)
+                    .frame(minHeight: 32)
                     .background(Color.tsPrimary, in: Capsule())
                     .opacity(canSave ? 1 : 0.45)
                     .buttonStyle(.plain)

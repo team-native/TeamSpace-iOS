@@ -21,7 +21,17 @@ struct ScheduleDetailView: View {
             .padding(.bottom, Spacing.xxxl)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "Native 일정", onBack: { dismiss() })
+            TSNavigationBar(title: "Native 일정", onBack: { dismiss() }) {
+                if viewModel.canDelete {
+                    CircleIconButton(icon: .ellipsis, accessibilityLabel: "더보기", background: .tsSurface, hasBorder: true) {
+                        viewModel.isMorePresented = true
+                    }
+                } else if viewModel.canEdit, let id = viewModel.detail?.event.id {
+                    CircleIconButton(icon: .pencil, accessibilityLabel: "일정 수정", background: .tsSurface, hasBorder: true) {
+                        onNavigate(.scheduleEdit(id: id))
+                    }
+                }
+            }
                 .padding(.horizontal, Spacing.screen)
                 .padding(.bottom, Spacing.sm)
                 .background(Color.tsBackground)
@@ -31,6 +41,22 @@ struct ScheduleDetailView: View {
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
         .modifier(ScheduleDetailSheets(viewModel: viewModel))
+        .onChange(of: viewModel.isDeleted) { _, deleted in
+            if deleted { dismiss() }
+        }
+        .confirmationDialog("일정 더보기", isPresented: $viewModel.isMorePresented, titleVisibility: .hidden) {
+            if let id = viewModel.detail?.event.id {
+                Button("수정하기") { onNavigate(.scheduleEdit(id: id)) }
+            }
+            Button("삭제하기", role: .destructive) { viewModel.isDeleteConfirmPresented = true }
+            Button("취소", role: .cancel) {}
+        }
+        .confirmationDialog("일정을 삭제할까요?", isPresented: $viewModel.isDeleteConfirmPresented, titleVisibility: .visible) {
+            Button("삭제하기", role: .destructive) { Task { await viewModel.delete() } }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("리마인더도 함께 지워지고 되돌릴 수 없어요.")
+        }
     }
 
     @ViewBuilder
@@ -59,7 +85,9 @@ struct ScheduleDetailView: View {
             if let document = detail.relatedDocument {
                 ScheduleDocumentCard(document: document) { onNavigate(.comingSoon(title: document.title)) }
             }
-            ScheduleHistoryCard(history: detail.history, note: detail.historyNote)
+            if !detail.history.isEmpty {
+                ScheduleHistoryCard(history: detail.history, note: detail.historyNote)
+            }
             ScheduleReminderCard(reminders: detail.reminders, onEdit: { viewModel.openReminderEditor() })
             Text("이 화면은 전체 정기 활동이에요. 참여 프로젝트의 개별 일정 변경은 개인 업무 알림에서 확인해요.")
                 .tsFont(.caption)

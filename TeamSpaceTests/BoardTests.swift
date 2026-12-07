@@ -32,34 +32,43 @@ final class BoardTests: XCTestCase {
         await viewModel.load()
 
         XCTAssertEqual(viewModel.period, .week)
-        XCTAssertEqual(viewModel.posts.map(\.id), [41, 40, 31, 39, 36, 35, 28, 37, 34], "최근 7일 · 최신순")
+        XCTAssertEqual(Array(viewModel.posts.map(\.id).prefix(9)), [41, 40, 31, 39, 36, 35, 28, 37, 34], "최근 7일 · 최신순")
+        XCTAssertFalse(viewModel.posts.contains { $0.id == 22 }, "12일 전 글은 이번 주가 아니에요")
         XCTAssertEqual(viewModel.pinnedNotices.map(\.title), ["10월 프로젝트 정산 기준 안내", "외주 프로젝트 착수 전 체크리스트"])
         XCTAssertEqual(viewModel.posts.first?.authorText, "익명")
-        XCTAssertEqual(viewModel.posts.dropFirst().first?.authorText, "김민준 · Leader")
+        XCTAssertEqual(viewModel.posts.dropFirst().first?.authorText, "김민준", "서버는 작성자 역할을 주지 않아요")
+        XCTAssertEqual(viewModel.posts.first?.category, .question, "서버 분류 \"질문\"")
+        XCTAssertTrue(viewModel.posts.first { $0.id == 36 }?.hasImage == true, "첨부가 있으면 사진 표시")
         XCTAssertEqual(viewModel.inquiryCount, 2)
-        XCTAssertEqual(viewModel.board?.myRecord.proposalCount, 3)
+        XCTAssertEqual(viewModel.board?.myRecord?.proposalCount, 3)
+        XCTAssertFalse(viewModel.paging.hasMore)
     }
 
-    func testBoardFiltersAndSort() async {
+    func testBoardFiltersAndSortAskServerAgain() async {
         let viewModel = makeContainer().makeBoardViewModel()
         await viewModel.load()
 
-        viewModel.filter = .category(.question)
+        viewModel.selectFilter(.category(.question))
+        await viewModel.waitForReload()
         XCTAssertEqual(viewModel.posts.map(\.id), [41, 39, 28, 34])
         XCTAssertTrue(viewModel.pinnedNotices.isEmpty, "분류를 고르면 고정 공지는 숨겨요")
 
-        viewModel.filter = .notice
+        viewModel.selectFilter(.notice)
+        await viewModel.waitForReload()
         XCTAssertTrue(viewModel.posts.isEmpty)
         XCTAssertEqual(viewModel.pinnedNotices.count, 2)
         XCTAssertNil(viewModel.emptyMessage)
 
-        viewModel.filter = .all
-        viewModel.period = .today
+        viewModel.selectFilter(.all)
+        viewModel.selectPeriod(.today)
+        await viewModel.waitForReload()
         XCTAssertEqual(viewModel.posts.map(\.id), [41, 40])
 
-        viewModel.period = .all
+        viewModel.selectPeriod(.all)
+        await viewModel.waitForReload()
         XCTAssertEqual(viewModel.posts.count, 14)
-        viewModel.sort = .popular
+        viewModel.selectSort(.popular)
+        await viewModel.waitForReload()
         XCTAssertEqual(viewModel.posts.first?.id, 36, "추천 33")
     }
 
@@ -70,12 +79,67 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(viewModel.popularPosts.map(\.id), [36, 35, 37], "이번 주 추천 많은 순 3개")
         XCTAssertEqual(viewModel.popularPosts.first?.reactionText, "익명 · 추천 33 · 댓글 9")
 
-        viewModel.filter = .category(.info)
-        viewModel.period = .today
+        viewModel.selectFilter(.category(.info))
+        viewModel.selectPeriod(.today)
         viewModel.showPopular()
+        await viewModel.waitForReload()
         XCTAssertEqual(viewModel.filter, .all)
         XCTAssertEqual(viewModel.period, .week)
         XCTAssertEqual(viewModel.posts.prefix(3).map(\.id), [36, 35, 37])
+    }
+
+    func testPostsLoadNextPageWithServerCursor() async {
+        let tokenStorage = InMemoryTokenStorage()
+        let client = APIClient(baseURL: MockTransport.baseURL, transport: MockTransport(latencyNanoseconds: 0), tokenStorage: tokenStorage)
+        let container = DIContainer(apiClient: client, tokenStorage: tokenStorage)
+        let viewModel = BoardViewModel(
+            fetchBoardUseCase: container.fetchBoardUseCase,
+            fetchPostsUseCase: FetchPostsUseCase(boardRepository: BoardRepositoryImpl(client: client), pageSize: 5)
+        )
+        viewModel.selectPeriod(.all)
+        await viewModel.waitForReload()
+        XCTAssertEqual(viewModel.posts.count, 5)
+        XCTAssertEqual(viewModel.paging.nextCursor, "o:5")
+
+        await viewModel.loadMore()
+        await viewModel.loadMore()
+        XCTAssertEqual(viewModel.posts.count, 14)
+        XCTAssertFalse(viewModel.paging.hasMore)
+        XCTAssertEqual(Set(viewModel.posts.map(\.id)).count, 14, "겹치는 글 없이 이어 붙여요")
+    }
+
+    func testPostQueryUsesServerParameters() {
+        var query = PostListQuery(category: .info, period: .week, sort: .likes)
+        let items = Dictionary(uniqueKeysWithValues: query.queryItems(cursor: "o:20", limit: 20).map { ($0.name, $0.value ?? "") })
+        XCTAssertEqual(items, ["category": "정보 공유", "period": "week", "sort": "likes", "cursor": "o:20", "limit": "20"])
+
+        let from = ISO8601DateFormatter().date(from: "2026-10-01T03:00:00Z") ?? Date()
+        let to = ISO8601DateFormatter().date(from: "2026-10-05T03:00:00Z") ?? Date()
+        query.period = .range(from: to, to: from)
+        let range = Dictionary(uniqueKeysWithValues: query.queryItems(cursor: nil, limit: 20).map { ($0.name, $0.value ?? "") })
+        XCTAssertEqual(range["from"], "2026-10-01")
+        XCTAssertEqual(range["to"], "2026-10-05")
+        XCTAssertEqual(range["period"], "all")
+    }
+
+    func testServerPostItemDecodesPythonDatesAndStringIds() throws {
+        let json = #"""
+        {"items":[{"id":"7","category":"정보공유","title":"t","body":"첫 줄\n둘째 줄","anonymous":false,"anonComments":false,
+          "views":3,"likes":2,"createdAt":"2026-11-02T01:20:00.123456+00:00","when":"2026-11-02T01:20:00.123456+00:00",
+          "pinned":false,"mine":true,"commentCount":1,"attachments":["upload-1",{"id":"2"}],"author":"안율"}],
+         "nextCursor":"o:20"}
+        """#
+        let page = try JSONCoder.makeDecoder().decode(CursorPageDTO<ServerPostItemDTO>.self, from: Data(json.utf8))
+        let post = try XCTUnwrap(page.items.first?.toEntity())
+        XCTAssertEqual(post.id, 7)
+        XCTAssertEqual(post.category, .info)
+        XCTAssertEqual(post.excerpt, "첫 줄 둘째 줄")
+        XCTAssertEqual(post.authorName, "안율")
+        XCTAssertTrue(post.isMine)
+        XCTAssertTrue(post.hasImage)
+        XCTAssertEqual(post.createdAt.timeIntervalSince1970, 1_793_582_400.123, accuracy: 0.001)
+        XCTAssertNotNil(ServerDate.parse("2026-11-02T01:20:00"), "시간대가 없으면 UTC")
+        XCTAssertNotNil(ServerDate.parse("2026-11-02T10:20:00+09:00"))
     }
 
     func testCustomPeriodIncludesWholeDays() {
@@ -139,13 +203,162 @@ final class BoardTests: XCTestCase {
         XCTAssertEqual(detail.post.viewCount, 49, "볼 때마다 조회 수 +1")
         XCTAssertEqual(detail.policyText, "이 글은 익명 댓글로 운영돼요.")
         XCTAssertEqual(detail.commentButtonTitle, "익명으로 댓글 남기기")
-        XCTAssertEqual(detail.comments.map(\.authorText), ["익명 1", "익명 2 · 글쓴이"])
+        XCTAssertEqual(detail.comments.map(\.authorText), ["익명", "익명 · 글쓴이"], "서버는 익명 번호 없이 글쓴이만 알려줘요")
         XCTAssertTrue(viewModel.canReport)
         XCTAssertFalse(viewModel.canDelete)
 
         viewModel.didCopyLink()
         XCTAssertEqual(viewModel.link, "teamspace://posts/41")
         XCTAssertEqual(viewModel.toastMessage, "링크를 복사했어요")
+    }
+
+    /// 10-3b 댓글 공감 — 누르면 빨간 하트 · +1, 다시 누르면 원래대로. 다시 불러와도 수가 남아요.
+    // MARK: 내 글 수정 (PATCH /posts/{id})
+
+    func testEditMyPostPrefillsAndUpdates() async throws {
+        let container = makeContainer()
+        let detailViewModel = container.makePostDetailViewModel(postId: 31)
+        await detailViewModel.load()
+        let detail = try XCTUnwrap(detailViewModel.detail)
+        XCTAssertTrue(detailViewModel.canEdit)
+
+        let compose = container.makePostComposeViewModel(editing: detail)
+        XCTAssertTrue(compose.isEditing)
+        XCTAssertFalse(compose.didRestoreDraft)
+        XCTAssertEqual(compose.draft.title, detail.post.title)
+        XCTAssertEqual(compose.draft.body, detail.body)
+        XCTAssertEqual(compose.draft.isAnonymous, detail.post.isAnonymous)
+        XCTAssertEqual(compose.publishTitle, "수정 완료")
+        XCTAssertEqual(compose.screenTitle, "글 수정")
+
+        compose.draft.title = "  고친 제목  "
+        compose.draft.body = "고친 본문이에요."
+        compose.draft.category = .question
+        await compose.publish()
+        XCTAssertTrue(compose.didUpdate)
+        XCTAssertNil(compose.errorMessage)
+        XCTAssertNil(compose.publishedPost, "새 글 완료 알림은 띄우지 않아요")
+
+        await detailViewModel.load()
+        XCTAssertEqual(detailViewModel.detail?.post.title, "고친 제목")
+        XCTAssertEqual(detailViewModel.detail?.body, "고친 본문이에요.")
+        XCTAssertEqual(detailViewModel.detail?.post.category, .question)
+        XCTAssertEqual(detailViewModel.detail?.post.likeCount, detail.post.likeCount, "공감 수는 그대로")
+    }
+
+    func testEditKeepsSavedDraftUntouched() async throws {
+        let container = makeContainer()
+        let newPost = container.makePostComposeViewModel()
+        newPost.draft.title = "임시 글"
+        XCTAssertTrue(newPost.saveDraft())
+
+        let detailViewModel = container.makePostDetailViewModel(postId: 28)
+        await detailViewModel.load()
+        let compose = container.makePostComposeViewModel(editing: try XCTUnwrap(detailViewModel.detail))
+        XCTAssertNotEqual(compose.draft.title, "임시 글", "수정은 임시 저장을 불러오지 않아요")
+        await compose.publish()
+        XCTAssertTrue(compose.didUpdate)
+        XCTAssertEqual(container.makePostComposeViewModel().draft.title, "임시 글", "임시 저장은 남아 있어요")
+    }
+
+    func testCannotEditOthersPost() async throws {
+        let container = makeContainer()
+        let detailViewModel = container.makePostDetailViewModel(postId: 41)
+        await detailViewModel.load()
+        let detail = try XCTUnwrap(detailViewModel.detail)
+        XCTAssertFalse(detailViewModel.canEdit)
+
+        let compose = container.makePostComposeViewModel(editing: detail)
+        await compose.publish()
+        XCTAssertFalse(compose.didUpdate)
+        XCTAssertEqual(compose.errorMessage, "작성자만 게시글을 수정할 수 있습니다.")
+    }
+
+    func testEditRejectsEmptyTitle() async throws {
+        let container = makeContainer()
+        let detailViewModel = container.makePostDetailViewModel(postId: 31)
+        await detailViewModel.load()
+        let compose = container.makePostComposeViewModel(editing: try XCTUnwrap(detailViewModel.detail))
+        compose.draft.title = "   "
+        XCTAssertFalse(compose.canPublish)
+        await compose.publish()
+        XCTAssertFalse(compose.didUpdate)
+    }
+
+    func testPostPatchBodyOmitsAttachments() throws {
+        let dto = ServerPostPatchRequestDTO(category: "질문", title: "t", body: "b", anonymous: true, anonComments: false)
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(dto)) as? [String: Any])
+        XCTAssertEqual(Set(json.keys), ["category", "title", "body", "anonymous", "anonComments"])
+    }
+
+    func testCommentLikeToggles() async throws {
+        let container = makeContainer()
+        let viewModel = container.makePostDetailViewModel(postId: 41)
+        await viewModel.load()
+        let comment = try XCTUnwrap(viewModel.detail?.comments.first)
+        XCTAssertEqual(comment.likeCount, 0)
+        XCTAssertFalse(comment.isLiked)
+
+        await viewModel.toggleCommentLike(comment.id)
+        let liked = try XCTUnwrap(viewModel.detail?.comments.first)
+        XCTAssertTrue(liked.isLiked)
+        XCTAssertEqual(liked.likeCount, 1)
+        XCTAssertEqual(viewModel.detail?.comments.last?.likeCount, 0, "다른 댓글은 그대로")
+        XCTAssertTrue(viewModel.likingCommentIds.isEmpty)
+
+        await viewModel.load()
+        XCTAssertEqual(viewModel.detail?.comments.first?.likeCount, 1, "서버 likes 를 읽어요")
+
+        await viewModel.toggleCommentLike(comment.id)
+        XCTAssertEqual(viewModel.detail?.comments.first?.isLiked, false)
+        XCTAssertEqual(viewModel.detail?.comments.first?.likeCount, 0)
+        XCTAssertNil(viewModel.errorMessage)
+    }
+
+    func testCommentLikeUnknownCommentShowsError() async throws {
+        let viewModel = makeContainer().makePostDetailViewModel(postId: 41)
+        await viewModel.load()
+
+        await viewModel.toggleCommentLike(999_999)
+
+        XCTAssertNotNil(viewModel.errorMessage)
+        XCTAssertTrue(viewModel.detail?.comments.allSatisfy { !$0.isLiked } ?? false)
+    }
+
+    func testServerCommentLikesDecoding() throws {
+        let json = Data(#"""
+        {"id":"7","postId":"41","anonymous":true,"text":"hi","createdAt":"2026-11-02T09:00:00.123456+09:00","likes":4,"mine":false}
+        """#.utf8)
+        let decoder = JSONCoder.makeDecoder()
+        let comment = try decoder.decode(ServerCommentDTO.self, from: json).toEntity(postAuthor: nil)
+        XCTAssertEqual(comment.likeCount, 4)
+        XCTAssertFalse(comment.isLiked, "서버가 liked 를 안 주면 빈 하트")
+    }
+
+    func testServerPostDetailDecodesLikedAndAnonymousNumbers() throws {
+        let json = Data(#"""
+        {"id":"41","category":"자유","title":"t","body":"b","anonymous":true,"anonComments":true,"views":1,"likes":2,
+          "createdAt":"2026-11-02T09:00:00+09:00","mine":false,"commentCount":3,"attachments":[],"liked":true,
+          "comments":[
+            {"id":"1","anonymous":true,"text":"a","createdAt":"2026-11-02T09:00:00+09:00","author":"익명 1","likes":0,"mine":false},
+            {"id":"2","anonymous":true,"text":"b","createdAt":"2026-11-02T09:01:00+09:00","author":"글쓴이","likes":0,"mine":false},
+            {"id":"3","anonymous":true,"text":"c","createdAt":"2026-11-02T09:02:00+09:00","author":"익명 2","likes":0,"mine":true}
+          ]}
+        """#.utf8)
+        let detail = try JSONCoder.makeDecoder().decode(ServerPostDetailDTO.self, from: json).toEntity()
+        XCTAssertTrue(detail.isLiked)
+        XCTAssertEqual(detail.comments.map(\.anonymousNumber), [1, nil, 2])
+        XCTAssertEqual(detail.comments.map(\.isAnonymous), [true, true, true])
+        XCTAssertTrue(detail.comments[1].isPostAuthor)
+        XCTAssertNil(detail.comments[0].authorName, "익명 번호를 이름으로 쓰지 않아요")
+    }
+
+    func testCommentAnonymousNumberFieldWins() throws {
+        let json = Data(#"""
+        {"id":"9","anonymous":true,"text":"t","createdAt":"2026-11-02T09:00:00+09:00","author":"익명","anonymousNumber":3,"likes":0,"mine":false}
+        """#.utf8)
+        let comment = try JSONCoder.makeDecoder().decode(ServerCommentDTO.self, from: json).toEntity(postAuthor: nil)
+        XCTAssertEqual(comment.anonymousNumber, 3, "실명 글의 익명 댓글도 번호가 와요")
     }
 
     func testRealNamePostComments() async throws {
@@ -295,7 +508,7 @@ final class BoardTests: XCTestCase {
 
     // MARK: 10-4 댓글 작성
 
-    func testAnonymousCommentKeepsMyNumber() async throws {
+    func testAnonymousCommentsShowWithoutNumbers() async throws {
         let container = makeContainer()
         let compose = container.makeCommentComposeViewModel(postId: 41, userName: "옥물결")
         await compose.load()
@@ -318,8 +531,8 @@ final class BoardTests: XCTestCase {
         let detail = container.makePostDetailViewModel(postId: 41)
         await detail.load()
         let authors = detail.detail?.comments.map(\.authorText) ?? []
-        XCTAssertEqual(authors.filter { $0 == "익명 3" }.count, 2, "같은 사람은 같은 번호")
-        XCTAssertTrue(authors.contains("익명 2 · 글쓴이"))
+        XCTAssertEqual(authors.sorted(), ["익명", "익명", "익명", "익명 · 글쓴이"], "서버는 익명 번호를 주지 않아요")
+        XCTAssertEqual(detail.detail?.comments.filter(\.isMine).count, 2)
         XCTAssertEqual(detail.detail?.post.commentCount, 4)
     }
 

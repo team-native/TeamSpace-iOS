@@ -28,14 +28,16 @@ struct ScheduleCalendarView: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             TSNavigationBar(title: "일정", onBack: { dismiss() }) {
-                Button { onNavigate(.comingSoon(title: "일정 추가")) } label: {
-                    TSIcon.plus.sized(.base, weight: .bold)
-                        .foregroundStyle(Color.tsOnPrimary)
-                        .frame(width: 38, height: 38)
-                        .background(Color.tsPrimary, in: Circle())
+                if viewModel.canAddSchedule {
+                    Button { onNavigate(.scheduleCompose) } label: {
+                        TSIcon.plus.sized(.base, weight: .bold)
+                            .foregroundStyle(Color.tsOnPrimary)
+                            .frame(width: 38, height: 38)
+                            .background(Color.tsPrimary, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("일정 추가")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("일정 추가")
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.bottom, Spacing.sm)
@@ -59,7 +61,7 @@ struct ScheduleCalendarView: View {
             ErrorStateView(message: error.userMessage) { Task { await viewModel.load() } }
         case .loaded:
             if viewModel.selectedEvents.isEmpty {
-                InfoBanner(message: "이 날은 일정이 없어요.", icon: .calendar, style: .muted)
+                ScheduleEmptyCard()
             }
             ForEach(viewModel.selectedEvents) { event in
                 Button { open(event) } label: { ScheduleEventRow(event: event) }
@@ -101,6 +103,28 @@ private struct ScheduleSheetPresenter: ViewModifier {
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
         )
+    }
+}
+
+/// 고른 날 일정이 없을 때 — 아이콘 · 굵은 제목 · 안내 (웹 캘린더 빈 상태와 같음)
+private struct ScheduleEmptyCard: View {
+    var body: some View {
+        VStack(spacing: Spacing.xs) {
+            TSIcon.calendar.sized(.xxl)
+                .foregroundStyle(Color.tsInk3)
+                .padding(.bottom, Spacing.xxs)
+            Text("이 날은 일정이 없어요")
+                .tsFont(.calloutBold)
+                .foregroundStyle(Color.tsInk)
+            Text("새 일정이 등록되면 여기에서 바로 볼 수 있어요.")
+                .tsFont(.caption)
+                .foregroundStyle(Color.tsInk3)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, Spacing.xxl)
+        .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 

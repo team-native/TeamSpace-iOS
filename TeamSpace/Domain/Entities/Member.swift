@@ -2,7 +2,8 @@ import Foundation
 
 /// 03 팀원 — 목록에 보이는 요약
 struct Member: Equatable, Hashable, Identifiable, Sendable {
-    let id: Int
+    /// 조직도 사람은 "member-02", 조직도에 없는 계정은 숫자 문자열 "37" 이에요.
+    let id: String
     let name: String
     let department: Department
     let roles: [UserRole]
@@ -11,6 +12,10 @@ struct Member: Equatable, Hashable, Identifiable, Sendable {
     /// 이름 아래 한 줄 (예: Product Designer)
     let position: String
     let joinedAt: Date
+    /// 조직도에는 있지만 아직 계정이 연결되지 않은 사람 — 가입 승인 때 고를 수 있어요.
+    var needsAccount = false
+    /// 프로필 사진 (`/people/{id}/photo?v=…`) — 없으면 nil
+    var photo: ProfilePhoto?
 }
 
 /// 팀원 상세 · 참여 중인 프로젝트
@@ -32,20 +37,20 @@ struct MemberProject: Equatable, Identifiable, Sendable {
     let status: Status
 }
 
-/// GET /users/{userId}
+/// GET /people/{id}
 struct MemberDetail: Equatable, Sendable {
     let member: Member
     let email: String
     /// 예) 프로젝트 일정 · 인력 관리
     let responsibility: String
-    /// 기수
-    let generation: Int
+    /// 기수 — 서버 `cohort` 가 비어 있으면 nil
+    let generation: Int?
     let statusMessage: String?
     let projects: [MemberProject]
     let interests: [String]
 }
 
-/// GET /organization/tree — 부서 하나
+/// 조직도 — 부서 하나
 struct OrganizationUnit: Equatable, Identifiable, Sendable {
     let id: Int
     let name: String
@@ -54,7 +59,7 @@ struct OrganizationUnit: Equatable, Identifiable, Sendable {
     let members: [Member]
 }
 
-/// GET /organization/tree
+/// 조직도
 struct OrganizationTree: Equatable, Sendable {
     let leader: Member
     let units: [OrganizationUnit]

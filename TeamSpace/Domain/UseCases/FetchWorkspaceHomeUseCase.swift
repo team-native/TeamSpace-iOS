@@ -18,7 +18,8 @@ struct FetchWorkspaceHomeUseCase {
             submittedDocument: home.submittedDocument,
             projects: home.projects,
             schedules: home.schedules.sorted { $0.startsAt < $1.startsAt },
-            records: home.records
+            records: home.records,
+            photo: home.photo
         )
     }
 }

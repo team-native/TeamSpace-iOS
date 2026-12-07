@@ -35,7 +35,11 @@ struct PostDetailView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { commentBar }
         .background(Color.tsBackground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .modifier(PostDetailDialogs(viewModel: viewModel, onCopyLink: copyLink))
+        .modifier(PostDetailDialogs(
+            viewModel: viewModel,
+            onCopyLink: copyLink,
+            onEdit: { onNavigate(.postEdit(id: viewModel.postId)) }
+        ))
         .tsToast($viewModel.toastMessage)
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
@@ -58,13 +62,24 @@ struct PostDetailView: View {
             ErrorStateView(message: error.userMessage, title: "내용을 불러오지 못했어요") { Task { await viewModel.load() } }
         case .loaded(let detail):
             PostDetailHeader(detail: detail)
+            if !detail.images.isEmpty {
+                PostImageGallery(images: detail.images, downloader: viewModel.attachmentDownloader)
+            }
             PostReactionBar(
                 detail: detail,
                 isLiking: viewModel.isLiking,
                 onLike: { Task { await viewModel.toggleLike() } },
                 onCopyLink: copyLink
             )
-            PostCommentSection(detail: detail)
+            PostCommentSection(
+                detail: detail,
+                likingCommentIds: viewModel.likingCommentIds,
+                onLikeComment: { id in Task { await viewModel.toggleCommentLike(id) } },
+                canEdit: viewModel.canEditComment,
+                canDelete: viewModel.canDeleteComment,
+                onEditComment: viewModel.startEditing,
+                onDeleteComment: { viewModel.deletingComment = $0 }
+            )
         }
     }
 
@@ -89,6 +104,7 @@ struct PostDetailView: View {
 private struct PostDetailDialogs: ViewModifier {
     @Bindable var viewModel: PostDetailViewModel
     let onCopyLink: () -> Void
+    let onEdit: () -> Void
 
     func body(content: Content) -> some View {
         content
@@ -96,6 +112,12 @@ private struct PostDetailDialogs: ViewModifier {
                 Button("링크 복사", action: onCopyLink)
                 if viewModel.canReport {
                     Button("신고하기") { Task { await viewModel.requestReport() } }
+                }
+                if viewModel.canEdit {
+                    Button("수정하기", action: onEdit)
+                }
+                if viewModel.canPin {
+                    Button(viewModel.pinTitle) { Task { await viewModel.togglePin() } }
                 }
                 if viewModel.canDelete {
                     Button("삭제하기", role: .destructive) { Task { await viewModel.delete() } }
@@ -109,6 +131,21 @@ private struct PostDetailDialogs: ViewModifier {
                 Button("취소", role: .cancel) {}
             } message: {
                 Text("신고 내용은 NativeOps만 확인해요.")
+            }
+            .sheet(isPresented: Binding(
+                get: { viewModel.editingComment != nil },
+                set: { if !$0 { viewModel.cancelEditing() } }
+            )) {
+                CommentEditSheet(viewModel: viewModel)
+            }
+            .confirmationDialog("댓글을 삭제할까요?", isPresented: Binding(
+                get: { viewModel.deletingComment != nil },
+                set: { if !$0 { viewModel.deletingComment = nil } }
+            ), titleVisibility: .visible) {
+                Button("삭제하기", role: .destructive) { Task { await viewModel.deleteComment() } }
+                Button("취소", role: .cancel) {}
+            } message: {
+                Text("삭제한 댓글은 되돌릴 수 없어요.")
             }
             .alert(viewModel.errorMessage ?? "", isPresented: Binding(
                 get: { viewModel.errorMessage != nil },

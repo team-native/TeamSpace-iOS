@@ -10,6 +10,7 @@ final class DIContainer {
     private let pushTokenRepository: PushTokenRepository
     private let dashboardRepository: DashboardRepository
     private let memberRepository: MemberRepository
+    private let memberAdminRepository: MemberAdminRepository
     private let financeRepository: FinanceRepository
     private let approvalRepository: ApprovalRepository
     private let libraryRepository: LibraryRepository
@@ -21,9 +22,19 @@ final class DIContainer {
     private let noticeRepository: NoticeRepository
     private let inquiryRepository: InquiryRepository
     private let proposalRepository: ProposalRepository
+    private let signupRequestRepository: SignupRequestRepository
+    private let financePermissionRepository: FinancePermissionRepository
+    private let bankImportRepository: BankImportRepository
+    private let uploadRepository: UploadRepository
+    private let searchRepository: SearchRepository
     private let boardRecentSearchRepository: RecentSearchRepository
     private let postDraftRepository: PostDraftRepository
     private let proposalDraftRepository: ProposalDraftRepository
+
+    private let apiClient: APIClient
+
+    /// 프로필 사진 주소(`/people/{id}/photo`)를 풀 서버 주소
+    var photoBaseURL: URL { apiClient.baseURL }
 
     init(
         apiClient: APIClient,
@@ -37,14 +48,19 @@ final class DIContainer {
         postDraftRepository: PostDraftRepository = UserDefaultsPostDraftRepository(),
         proposalDraftRepository: ProposalDraftRepository = UserDefaultsProposalDraftRepository()
     ) {
+        self.apiClient = apiClient
         self.tokenStorage = tokenStorage
         self.authRepository = AuthRepositoryImpl(client: apiClient)
         self.notificationRepository = NotificationRepositoryImpl(client: apiClient)
-        self.notificationSettingsRepository = notificationSettingsRepository
+        self.notificationSettingsRepository = NotificationSettingsRepositoryImpl(
+            client: apiClient,
+            cache: notificationSettingsRepository
+        )
         self.notificationPermissionRepository = notificationPermissionRepository
         self.pushTokenRepository = PushTokenRepositoryImpl(client: apiClient)
         self.dashboardRepository = DashboardRepositoryImpl(client: apiClient)
         self.memberRepository = MemberRepositoryImpl(client: apiClient)
+        self.memberAdminRepository = MemberAdminRepositoryImpl(client: apiClient)
         self.financeRepository = FinanceRepositoryImpl(client: apiClient)
         self.approvalRepository = ApprovalRepositoryImpl(client: apiClient)
         self.libraryRepository = LibraryRepositoryImpl(client: apiClient)
@@ -56,6 +72,11 @@ final class DIContainer {
         self.noticeRepository = NoticeRepositoryImpl(client: apiClient)
         self.inquiryRepository = InquiryRepositoryImpl(client: apiClient)
         self.proposalRepository = ProposalRepositoryImpl(client: apiClient)
+        self.signupRequestRepository = SignupRequestRepositoryImpl(client: apiClient)
+        self.financePermissionRepository = FinancePermissionRepositoryImpl(client: apiClient)
+        self.bankImportRepository = BankImportRepositoryImpl(client: apiClient)
+        self.uploadRepository = UploadRepositoryImpl(client: apiClient)
+        self.searchRepository = SearchRepositoryImpl(client: apiClient)
         self.boardRecentSearchRepository = boardRecentSearchRepository
         self.postDraftRepository = postDraftRepository
         self.proposalDraftRepository = proposalDraftRepository
@@ -71,7 +92,7 @@ final class DIContainer {
             apiClient = APIClient(baseURL: baseURL, transport: URLSessionTransport(), tokenStorage: tokenStorage)
         } else {
             apiClient = APIClient(baseURL: MockTransport.baseURL, transport: MockTransport(), tokenStorage: tokenStorage)
-            recentSearchSeed = MockLibraryFixture.recentKeywords
+            recentSearchSeed = MockDocStore.recentKeywords
             boardSearchSeed = MockBoardStore.recentKeywords
         }
         return DIContainer(
@@ -102,7 +123,7 @@ final class DIContainer {
             notificationPermissionRepository: MockNotificationPermissionRepository(status: permission),
             recentSearchRepository: UserDefaultsRecentSearchRepository(
                 defaults: UserDefaults(suiteName: "preview.library.search") ?? .standard,
-                seed: MockLibraryFixture.recentKeywords
+                seed: MockDocStore.recentKeywords
             ),
             boardRecentSearchRepository: UserDefaultsRecentSearchRepository(
                 defaults: UserDefaults(suiteName: "preview.board.search") ?? .standard,
@@ -286,6 +307,10 @@ final class DIContainer {
         FetchProfileUseCase(workspaceRepository: workspaceRepository)
     }
 
+    var changePasswordUseCase: ChangePasswordUseCase {
+        ChangePasswordUseCase(workspaceRepository: workspaceRepository)
+    }
+
     var updateProfileUseCase: UpdateProfileUseCase {
         UpdateProfileUseCase(workspaceRepository: workspaceRepository)
     }
@@ -327,7 +352,11 @@ final class DIContainer {
     }
 
     var fetchBoardUseCase: FetchBoardUseCase {
-        FetchBoardUseCase(boardRepository: boardRepository)
+        FetchBoardUseCase(boardRepository: boardRepository, workspaceRepository: workspaceRepository)
+    }
+
+    var fetchPostsUseCase: FetchPostsUseCase {
+        FetchPostsUseCase(boardRepository: boardRepository)
     }
 
     var searchBoardUseCase: SearchBoardUseCase {
@@ -350,8 +379,20 @@ final class DIContainer {
         DeletePostUseCase(boardRepository: boardRepository)
     }
 
+    var managePostCommentUseCase: ManagePostCommentUseCase {
+        ManagePostCommentUseCase(boardRepository: boardRepository)
+    }
+
+    var pinPostUseCase: PinPostUseCase {
+        PinPostUseCase(boardRepository: boardRepository)
+    }
+
     var createPostUseCase: CreatePostUseCase {
         CreatePostUseCase(boardRepository: boardRepository, postDraftRepository: postDraftRepository)
+    }
+
+    var updatePostUseCase: UpdatePostUseCase {
+        UpdatePostUseCase(boardRepository: boardRepository)
     }
 
     var postDraftUseCase: PostDraftUseCase {
@@ -384,6 +425,10 @@ final class DIContainer {
 
     var fetchInquiryDetailUseCase: FetchInquiryDetailUseCase {
         FetchInquiryDetailUseCase(inquiryRepository: inquiryRepository)
+    }
+
+    var resolveInquiryUseCase: ResolveInquiryUseCase {
+        ResolveInquiryUseCase(inquiryRepository: inquiryRepository)
     }
 
     var submitInquiryUseCase: SubmitInquiryUseCase {
@@ -420,6 +465,10 @@ final class DIContainer {
 
     var addProposalCommentUseCase: AddProposalCommentUseCase {
         AddProposalCommentUseCase(proposalRepository: proposalRepository)
+    }
+
+    var manageProposalUseCase: ManageProposalUseCase {
+        ManageProposalUseCase(proposalRepository: proposalRepository)
     }
 
     var createProposalUseCase: CreateProposalUseCase {
@@ -462,7 +511,12 @@ final class DIContainer {
 @MainActor
 extension DIContainer {
     func makeAppSession() -> AppSession {
-        AppSession(restoreSessionUseCase: restoreSessionUseCase, logoutUseCase: logoutUseCase)
+        let session = AppSession(restoreSessionUseCase: restoreSessionUseCase, logoutUseCase: logoutUseCase)
+        // 리프레시 토큰까지 만료되면 로그인 화면으로
+        apiClient.setSessionExpiredHandler { [weak session] in
+            Task { @MainActor in session?.expire() }
+        }
+        return session
     }
 
     func makeLoginViewModel() -> LoginViewModel {
@@ -518,7 +572,7 @@ extension DIContainer {
         )
     }
 
-    func makeMemberDetailViewModel(memberId: Int) -> MemberDetailViewModel {
+    func makeMemberDetailViewModel(memberId: String) -> MemberDetailViewModel {
         MemberDetailViewModel(memberId: memberId, fetchMemberDetailUseCase: fetchMemberDetailUseCase)
     }
 
@@ -532,6 +586,18 @@ extension DIContainer {
 
     func makeContractDetailViewModel(contractId: Int) -> ContractDetailViewModel {
         ContractDetailViewModel(contractId: contractId, fetchContractDetailUseCase: fetchContractDetailUseCase)
+    }
+
+    func makeContractInfoComposeViewModel(user: AuthUser, detail: ContractDetail) -> ContractInfoComposeViewModel {
+        ContractInfoComposeViewModel(
+            user: user,
+            detail: detail,
+            saveContractInfoUseCase: SaveContractInfoUseCase(contractInfoRepository: ContractInfoRepositoryImpl(client: apiClient))
+        )
+    }
+
+    func makeReceiptComposeViewModel(user: AuthUser, editing contract: FinanceContract? = nil) -> ReceiptComposeViewModel {
+        ReceiptComposeViewModel(user: user, editing: contract, saveReceiptUseCase: SaveReceiptUseCase(financeRepository: financeRepository))
     }
 
     func makeMonthlyFlowViewModel(endMonth: Date) -> MonthlyFlowViewModel {
@@ -560,16 +626,25 @@ extension DIContainer {
             fetchApprovalDetailUseCase: fetchApprovalDetailUseCase,
             decideApprovalUseCase: decideApprovalUseCase,
             addApprovalCommentUseCase: addApprovalCommentUseCase,
-            withdrawApprovalUseCase: withdrawApprovalUseCase
+            withdrawApprovalUseCase: withdrawApprovalUseCase,
+            attachmentDownloader: makeAttachmentDownloadViewModel()
         )
     }
 
+    func makeAttachmentDownloadViewModel() -> AttachmentDownloadViewModel {
+        AttachmentDownloadViewModel(downloadAttachmentUseCase: DownloadAttachmentUseCase(uploadRepository: uploadRepository))
+    }
+
     func makeExpenseRequestViewModel() -> ExpenseRequestViewModel {
-        ExpenseRequestViewModel(submitDocumentUseCase: submitDocumentUseCase)
+        ExpenseRequestViewModel(submitDocumentUseCase: submitDocumentUseCase, fetchProjectsUseCase: fetchProjectsUseCase)
     }
 
     func makeStaffingRequestViewModel() -> StaffingRequestViewModel {
-        StaffingRequestViewModel(submitDocumentUseCase: submitDocumentUseCase)
+        StaffingRequestViewModel(submitDocumentUseCase: submitDocumentUseCase, fetchProjectsUseCase: fetchProjectsUseCase)
+    }
+
+    func makeProjectApprovalViewModel() -> ProjectApprovalViewModel {
+        ProjectApprovalViewModel(submitDocumentUseCase: submitDocumentUseCase)
     }
 
     func makeRequestFormViewModel(kind: RequestFormKind, initialTitle: String = "") -> RequestFormViewModel {
@@ -584,10 +659,11 @@ extension DIContainer {
         LibrarySearchViewModel(searchLibraryUseCase: searchLibraryUseCase, recentSearchUseCase: recentSearchUseCase)
     }
 
-    func makeTemplateDetailViewModel(templateId: Int) -> TemplateDetailViewModel {
+    func makeTemplateDetailViewModel(templateId: String) -> TemplateDetailViewModel {
         TemplateDetailViewModel(
             templateId: templateId,
-            fetchTemplateUseCase: FetchLibraryTemplateUseCase(libraryRepository: libraryRepository)
+            fetchTemplateUseCase: FetchLibraryTemplateUseCase(libraryRepository: libraryRepository),
+            attachmentDownloader: makeAttachmentDownloadViewModel()
         )
     }
 
@@ -616,6 +692,10 @@ extension DIContainer {
         WorkspaceProjectsViewModel(fetchJoinedProjectsUseCase: fetchJoinedProjectsUseCase)
     }
 
+    func makeWorkspaceProjectListViewModel() -> WorkspaceProjectListViewModel {
+        WorkspaceProjectListViewModel(fetchProjectsUseCase: fetchProjectsUseCase)
+    }
+
     func makeMyDocumentsViewModel() -> MyDocumentsViewModel {
         MyDocumentsViewModel(fetchMyDocumentsUseCase: fetchMyDocumentsUseCase)
     }
@@ -624,19 +704,32 @@ extension DIContainer {
         DraftDocumentsViewModel(fetchMyDocumentsUseCase: fetchMyDocumentsUseCase, deleteDraftUseCase: deleteDraftUseCase)
     }
 
-    func makeScheduleCalendarViewModel() -> ScheduleCalendarViewModel {
-        ScheduleCalendarViewModel(
-            fetchSchedulesUseCase: fetchSchedulesUseCase,
-            respondScheduleUseCase: respondScheduleUseCase
+    func makeScheduleComposeViewModel(user: AuthUser, date: Date = Date(), editing detail: ScheduleEventDetail? = nil) -> ScheduleComposeViewModel {
+        ScheduleComposeViewModel(
+            user: user,
+            createScheduleUseCase: CreateScheduleUseCase(workspaceRepository: workspaceRepository),
+            updateScheduleUseCase: UpdateScheduleUseCase(workspaceRepository: workspaceRepository),
+            date: date,
+            editing: detail
         )
     }
 
-    func makeScheduleDetailViewModel(scheduleId: Int) -> ScheduleDetailViewModel {
+    func makeScheduleCalendarViewModel(user: AuthUser? = nil) -> ScheduleCalendarViewModel {
+        ScheduleCalendarViewModel(
+            fetchSchedulesUseCase: fetchSchedulesUseCase,
+            respondScheduleUseCase: respondScheduleUseCase,
+            canAddSchedule: user?.can(.manageEvents) == true
+        )
+    }
+
+    func makeScheduleDetailViewModel(scheduleId: Int, user: AuthUser? = nil) -> ScheduleDetailViewModel {
         ScheduleDetailViewModel(
             scheduleId: scheduleId,
             fetchScheduleDetailUseCase: fetchScheduleDetailUseCase,
             respondScheduleUseCase: respondScheduleUseCase,
-            updateRemindersUseCase: updateRemindersUseCase
+            updateRemindersUseCase: updateRemindersUseCase,
+            deleteScheduleUseCase: DeleteScheduleUseCase(workspaceRepository: workspaceRepository),
+            user: user
         )
     }
 
@@ -656,23 +749,44 @@ extension DIContainer {
         ProfileEditViewModel(fetchProfileUseCase: fetchProfileUseCase, updateProfileUseCase: updateProfileUseCase)
     }
 
+    func makePasswordChangeViewModel() -> PasswordChangeViewModel {
+        PasswordChangeViewModel(changePasswordUseCase: changePasswordUseCase)
+    }
+
     func makePermissionsViewModel(user: AuthUser) -> PermissionsViewModel {
         PermissionsViewModel(user: user, fetchProfileUseCase: fetchProfileUseCase)
+    }
+
+    func makeIntegratedSearchViewModel() -> IntegratedSearchViewModel {
+        IntegratedSearchViewModel(searchAllUseCase: SearchAllUseCase(searchRepository: searchRepository))
     }
 
     func makeProjectListViewModel() -> ProjectListViewModel {
         ProjectListViewModel(fetchProjectsUseCase: fetchProjectsUseCase, fetchProfileUseCase: fetchProfileUseCase)
     }
 
-    func makeProjectDetailViewModel(projectId: Int) -> ProjectDetailViewModel {
+    func makeProjectComposeViewModel(user: AuthUser, editing project: ProjectSummary? = nil) -> ProjectComposeViewModel {
+        ProjectComposeViewModel(user: user, saveProjectUseCase: SaveProjectUseCase(projectRepository: projectRepository), editing: project)
+    }
+
+    func makeProjectOpeningsViewModel(projectId: String, user: AuthUser) -> ProjectOpeningsViewModel {
+        ProjectOpeningsViewModel(
+            projectId: projectId,
+            user: user,
+            fetchProjectDetailUseCase: fetchProjectDetailUseCase,
+            updateProjectOpeningsUseCase: UpdateProjectOpeningsUseCase(projectRepository: projectRepository)
+        )
+    }
+
+    func makeProjectDetailViewModel(projectId: String) -> ProjectDetailViewModel {
         ProjectDetailViewModel(projectId: projectId, fetchProjectDetailUseCase: fetchProjectDetailUseCase)
     }
 
-    func makeProjectTimelineViewModel(projectId: Int) -> ProjectTimelineViewModel {
+    func makeProjectTimelineViewModel(projectId: String) -> ProjectTimelineViewModel {
         ProjectTimelineViewModel(projectId: projectId, fetchProjectTimelineUseCase: fetchProjectTimelineUseCase)
     }
 
-    func makeRecruitmentViewModel(projectId: Int) -> RecruitmentViewModel {
+    func makeRecruitmentViewModel(projectId: String) -> RecruitmentViewModel {
         RecruitmentViewModel(
             projectId: projectId,
             fetchRecruitmentUseCase: fetchRecruitmentUseCase,
@@ -687,7 +801,7 @@ extension DIContainer {
         )
     }
 
-    func makeApplicantReviewViewModel(projectId: Int) -> ApplicantReviewViewModel {
+    func makeApplicantReviewViewModel(projectId: String) -> ApplicantReviewViewModel {
         ApplicantReviewViewModel(
             projectId: projectId,
             fetchApplicantsUseCase: fetchApplicantsUseCase,
@@ -699,7 +813,7 @@ extension DIContainer {
         RuleListViewModel(fetchRulesUseCase: fetchRulesUseCase)
     }
 
-    func makeRuleDetailViewModel(ruleId: Int) -> RuleDetailViewModel {
+    func makeRuleDetailViewModel(ruleId: String) -> RuleDetailViewModel {
         RuleDetailViewModel(
             ruleId: ruleId,
             fetchRuleDetailUseCase: fetchRuleDetailUseCase,
@@ -707,26 +821,61 @@ extension DIContainer {
         )
     }
 
+    func makeFinanceSettingsViewModel(user: AuthUser) -> FinanceSettingsViewModel {
+        let repository = FinanceSettingsRepositoryImpl(client: apiClient)
+        return FinanceSettingsViewModel(
+            user: user,
+            fetchFinanceSettingsUseCase: FetchFinanceSettingsUseCase(financeSettingsRepository: repository),
+            saveFinanceSettingsUseCase: SaveFinanceSettingsUseCase(financeSettingsRepository: repository)
+        )
+    }
+
+    func makeBankImportViewModel(user: AuthUser) -> BankImportViewModel {
+        BankImportViewModel(
+            user: user,
+            fetchBankImportsUseCase: FetchBankImportsUseCase(bankImportRepository: bankImportRepository),
+            reviewBankImportUseCase: ReviewBankImportUseCase(bankImportRepository: bankImportRepository),
+            commitBankImportsUseCase: CommitBankImportsUseCase(bankImportRepository: bankImportRepository),
+            fetchBankAccountUseCase: FetchBankAccountUseCase(bankImportRepository: bankImportRepository),
+            syncBankTransactionsUseCase: SyncBankTransactionsUseCase(bankImportRepository: bankImportRepository),
+            fetchLinkableContractsUseCase: FetchLinkableContractsUseCase(financeRepository: financeRepository)
+        )
+    }
+
+    func makeRuleComposeViewModel(user: AuthUser, editing detail: RuleDetail? = nil) -> RuleComposeViewModel {
+        RuleComposeViewModel(user: user, saveRuleUseCase: SaveRuleUseCase(ruleRepository: ruleRepository), editing: detail)
+    }
+
     func makeBoardViewModel() -> BoardViewModel {
-        BoardViewModel(fetchBoardUseCase: fetchBoardUseCase)
+        BoardViewModel(fetchBoardUseCase: fetchBoardUseCase, fetchPostsUseCase: fetchPostsUseCase)
     }
 
     func makeBoardSearchViewModel() -> BoardSearchViewModel {
         BoardSearchViewModel(searchBoardUseCase: searchBoardUseCase, recentSearchUseCase: boardRecentSearchUseCase)
     }
 
-    func makePostDetailViewModel(postId: Int) -> PostDetailViewModel {
+    /// `canModerate` — Admin 이면 고정 · 남의 댓글 지우기를 보여줘요.
+    func makePostDetailViewModel(postId: Int, canModerate: Bool = false) -> PostDetailViewModel {
         PostDetailViewModel(
             postId: postId,
+            canModerate: canModerate,
             fetchPostDetailUseCase: fetchPostDetailUseCase,
             togglePostLikeUseCase: togglePostLikeUseCase,
             reportPostUseCase: reportPostUseCase,
-            deletePostUseCase: deletePostUseCase
+            deletePostUseCase: deletePostUseCase,
+            managePostCommentUseCase: managePostCommentUseCase,
+            pinPostUseCase: pinPostUseCase,
+            attachmentDownloader: makeAttachmentDownloadViewModel()
         )
     }
 
-    func makePostComposeViewModel() -> PostComposeViewModel {
-        PostComposeViewModel(createPostUseCase: createPostUseCase, postDraftUseCase: postDraftUseCase)
+    func makePostComposeViewModel(editing: PostDetail? = nil) -> PostComposeViewModel {
+        PostComposeViewModel(
+            createPostUseCase: createPostUseCase,
+            postDraftUseCase: postDraftUseCase,
+            updatePostUseCase: updatePostUseCase,
+            editing: editing
+        )
     }
 
     func makeCommentComposeViewModel(postId: Int, userName: String) -> CommentComposeViewModel {
@@ -742,16 +891,25 @@ extension DIContainer {
         NoticeListViewModel(canPublish: user.can(.publishNotice), fetchNoticesUseCase: fetchNoticesUseCase)
     }
 
-    func makeNoticeDetailViewModel(noticeId: Int) -> NoticeDetailViewModel {
+    func makeNoticeDetailViewModel(noticeId: Int, user: AuthUser? = nil) -> NoticeDetailViewModel {
         NoticeDetailViewModel(
             noticeId: noticeId,
             fetchNoticeDetailUseCase: fetchNoticeDetailUseCase,
-            acknowledgeNoticeUseCase: acknowledgeNoticeUseCase
+            acknowledgeNoticeUseCase: acknowledgeNoticeUseCase,
+            fetchNoticeUnconfirmedUseCase: FetchNoticeUnconfirmedUseCase(noticeRepository: noticeRepository),
+            deleteNoticeUseCase: DeleteNoticeUseCase(noticeRepository: noticeRepository),
+            user: user,
+            attachmentDownloader: makeAttachmentDownloadViewModel()
         )
     }
 
-    func makeNoticeComposeViewModel(user: AuthUser) -> NoticeComposeViewModel {
-        NoticeComposeViewModel(user: user, publishNoticeUseCase: publishNoticeUseCase)
+    func makeNoticeComposeViewModel(user: AuthUser, editing: NoticeDetail? = nil) -> NoticeComposeViewModel {
+        NoticeComposeViewModel(
+            user: user,
+            publishNoticeUseCase: publishNoticeUseCase,
+            updateNoticeUseCase: UpdateNoticeUseCase(noticeRepository: noticeRepository),
+            editing: editing
+        )
     }
 
     func makeMyInquiriesViewModel() -> MyInquiriesViewModel {
@@ -759,7 +917,11 @@ extension DIContainer {
     }
 
     func makeInquiryDetailViewModel(inquiryId: Int) -> InquiryDetailViewModel {
-        InquiryDetailViewModel(inquiryId: inquiryId, fetchInquiryDetailUseCase: fetchInquiryDetailUseCase)
+        InquiryDetailViewModel(
+            inquiryId: inquiryId,
+            fetchInquiryDetailUseCase: fetchInquiryDetailUseCase,
+            resolveInquiryUseCase: resolveInquiryUseCase
+        )
     }
 
     func makeInquiryComposeViewModel(context: InquiryComposeContext) -> InquiryComposeViewModel {
@@ -782,16 +944,54 @@ extension DIContainer {
         )
     }
 
+    func makeFinancePermissionViewModel(user: AuthUser) -> FinancePermissionViewModel {
+        FinancePermissionViewModel(
+            user: user,
+            fetchFinancePermissionsUseCase: FetchFinancePermissionsUseCase(financePermissionRepository: financePermissionRepository),
+            changeFinancePermissionUseCase: ChangeFinancePermissionUseCase(financePermissionRepository: financePermissionRepository)
+        )
+    }
+
+    func makeMemberAdminViewModel(user: AuthUser) -> MemberAdminViewModel {
+        MemberAdminViewModel(
+            user: user,
+            useCase: MemberAdminUseCase(repository: memberAdminRepository),
+            fetchDepartmentsUseCase: FetchDepartmentsUseCase(repository: DepartmentRepositoryImpl(client: apiClient))
+        )
+    }
+
+    func makeSignupRequestListViewModel(user: AuthUser) -> SignupRequestListViewModel {
+        SignupRequestListViewModel(
+            user: user,
+            fetchSignupRequestsUseCase: FetchSignupRequestsUseCase(signupRequestRepository: signupRequestRepository),
+            approveSignupRequestUseCase: ApproveSignupRequestUseCase(signupRequestRepository: signupRequestRepository),
+            rejectSignupRequestUseCase: RejectSignupRequestUseCase(signupRequestRepository: signupRequestRepository),
+            fetchLinkableMembersUseCase: FetchLinkableMembersUseCase(memberRepository: memberRepository)
+        )
+    }
+
+    func makeReportListViewModel(user: AuthUser) -> ReportListViewModel {
+        ReportListViewModel(
+            user: user,
+            fetchReportsUseCase: FetchReportsUseCase(boardRepository: boardRepository),
+            decideReportUseCase: DecideReportUseCase(boardRepository: boardRepository)
+        )
+    }
+
     func makeProposalListViewModel() -> ProposalListViewModel {
         ProposalListViewModel(fetchProposalsUseCase: fetchProposalsUseCase)
     }
 
-    func makeProposalDetailViewModel(proposalId: Int) -> ProposalDetailViewModel {
+    func makeProposalDetailViewModel(proposalId: Int, user: AuthUser? = nil) -> ProposalDetailViewModel {
         ProposalDetailViewModel(
             proposalId: proposalId,
             fetchProposalDetailUseCase: fetchProposalDetailUseCase,
             toggleProposalRecommendUseCase: toggleProposalRecommendUseCase,
-            addProposalCommentUseCase: addProposalCommentUseCase
+            addProposalCommentUseCase: addProposalCommentUseCase,
+            user: user,
+            fetchProfileUseCase: fetchProfileUseCase,
+            manageProposalUseCase: manageProposalUseCase,
+            editProposalUseCase: EditProposalUseCase(proposalRepository: proposalRepository)
         )
     }
 

@@ -89,7 +89,7 @@ private struct ProposalComposeAlerts: ViewModifier {
     }
 }
 
-/// 12-3 대상 부서 — NativeOps · PMO · FA · Design
+/// 12-3 대상 부서 — NativeOps · PMO · FA · Design · Founder
 private struct ProposalDepartmentSection: View {
     @Bindable var viewModel: ProposalComposeViewModel
 
@@ -117,7 +117,7 @@ private struct ProposalTextSection: View {
                 .tsFont(.bodyBold)
                 .foregroundStyle(Color.tsInk)
                 .padding(.horizontal, Spacing.md + Spacing.xxxs)
-                .frame(height: 50)
+                .frame(minHeight: 50)
                 .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             TextEditor(text: $viewModel.draft.body)
                 .tsFont(.callout)

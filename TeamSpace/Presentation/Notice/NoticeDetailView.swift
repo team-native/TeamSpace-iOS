@@ -21,7 +21,17 @@ struct NoticeDetailView: View {
             .padding(.bottom, Spacing.xxxl)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "공지", onBack: { dismiss() })
+            TSNavigationBar(title: "공지", onBack: { dismiss() }) {
+                if viewModel.canDelete {
+                    CircleIconButton(icon: .ellipsis, accessibilityLabel: "더보기", background: .tsSurface, hasBorder: true) {
+                        viewModel.isMorePresented = true
+                    }
+                } else if viewModel.canEdit, let id = viewModel.detail?.notice.id {
+                    CircleIconButton(icon: .pencil, accessibilityLabel: "공지 수정", background: .tsSurface, hasBorder: true) {
+                        onNavigate(.noticeEdit(id: id))
+                    }
+                }
+            }
                 .padding(.horizontal, Spacing.screen)
                 .padding(.bottom, Spacing.sm)
                 .background(Color.tsBackground)
@@ -39,8 +49,28 @@ struct NoticeDetailView: View {
         .background(Color.tsBackground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { await viewModel.load() }
+        .sheet(isPresented: $viewModel.isUnconfirmedPresented) {
+            NoticeUnconfirmedSheet(viewModel: viewModel)
+                .presentationDetents([.medium, .large])
+        }
         .onChange(of: viewModel.didAcknowledge) { _, done in
             if done { dismiss() }
+        }
+        .onChange(of: viewModel.isDeleted) { _, deleted in
+            if deleted { dismiss() }
+        }
+        .confirmationDialog("공지 더보기", isPresented: $viewModel.isMorePresented, titleVisibility: .hidden) {
+            if viewModel.canEdit, let id = viewModel.detail?.notice.id {
+                Button("수정하기") { onNavigate(.noticeEdit(id: id)) }
+            }
+            Button("삭제하기", role: .destructive) { viewModel.isDeleteConfirmPresented = true }
+            Button("취소", role: .cancel) {}
+        }
+        .confirmationDialog("공지를 삭제할까요?", isPresented: $viewModel.isDeleteConfirmPresented, titleVisibility: .visible) {
+            Button("삭제하기", role: .destructive) { Task { await viewModel.delete() } }
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("확인 기록도 함께 지워지고 되돌릴 수 없어요.")
         }
         .alert(viewModel.errorMessage ?? "", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
@@ -64,6 +94,14 @@ struct NoticeDetailView: View {
             ErrorStateView(message: error.userMessage, title: "내용을 불러오지 못했어요") { Task { await viewModel.load() } }
         case .loaded(let detail):
             NoticeDetailHeader(detail: detail)
+            if let receiptText = viewModel.receiptText {
+                NoticeReceiptCard(text: receiptText, progress: viewModel.receiptProgress) {
+                    Task { await viewModel.showUnconfirmed() }
+                }
+            }
+            if !detail.attachments.isEmpty {
+                AttachmentSection(attachments: detail.attachments, downloader: viewModel.attachmentDownloader)
+            }
             if let document = detail.linkedDocument {
                 NoticeLinkedDocumentCard(document: document) { onNavigate(document.route) }
             }

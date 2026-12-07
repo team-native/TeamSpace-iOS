@@ -31,9 +31,11 @@ struct HomeSections: View {
                 }
             }
             if !home.schedules.isEmpty {
-                HomeScheduleCard(schedules: home.schedules) {
-                    onNavigate(.comingSoon(title: "캘린더"))
-                }
+                HomeScheduleCard(
+                    schedules: home.schedules,
+                    onOpen: { onNavigate(.workspaceScheduleDetail(id: $0.id)) },
+                    onShowCalendar: { onNavigate(.workspaceSchedules) }
+                )
             }
             if !home.notices.isEmpty {
                 HomeNoticeList(notices: home.notices, onOpen: { onNavigate(.noticeDetail(id: $0.id)) }) {

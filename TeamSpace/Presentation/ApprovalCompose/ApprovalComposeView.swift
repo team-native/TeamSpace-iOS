@@ -4,6 +4,7 @@ import SwiftUI
 enum ApprovalComposeKind: String, CaseIterable, Identifiable {
     case expense
     case staffing
+    case projectApproval
     case projectRequest
     case operationRequest
     case etcDocument
@@ -14,6 +15,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return "비용 승인 요청"
         case .staffing: return "프로젝트 인력 지원"
+        case .projectApproval: return "프로젝트 승인 요청"
         case .projectRequest: return "프로젝트 관련 요청서"
         case .operationRequest: return "운영 관련 요청서"
         case .etcDocument: return "기타 내부 문서"
@@ -24,6 +26,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return "물품 · 도구 구독 · 외부 비용"
         case .staffing: return "필요한 직군과 인원 배정"
+        case .projectApproval: return "새 프로젝트 · 최종 승인되면 목록에 등록"
         case .projectRequest: return "일정 변경 · 예산 · 인원 조정"
         case .operationRequest: return "물품 · 시설 · 행사 · 규정"
         case .etcDocument: return "자유 양식 보고 · 공유"
@@ -34,6 +37,7 @@ enum ApprovalComposeKind: String, CaseIterable, Identifiable {
         switch self {
         case .expense: return .wallet
         case .staffing: return .users
+        case .projectApproval: return .clipboardCheck
         case .projectRequest: return .calendar
         case .operationRequest: return .settings
         case .etcDocument: return .file
@@ -45,6 +49,8 @@ struct ApprovalComposeView: View {
     private let container: DIContainer
     private let onNavigate: (AppRoute) -> Void
     private let templateTitle: String?
+    /// 고치는 결재 (작성 중 · 반려) — 있으면 그 종류 양식을 기존 내용으로 채워 열어요.
+    private let editing: ApprovalDetail?
 
     @State private var activeSheet: ApprovalComposeKind?
     @State private var submitted: SubmittedDocument?
@@ -54,12 +60,14 @@ struct ApprovalComposeView: View {
         container: DIContainer,
         onNavigate: @escaping (AppRoute) -> Void,
         initialKind: ApprovalComposeKind? = nil,
-        templateTitle: String? = nil
+        templateTitle: String? = nil,
+        editing: ApprovalDetail? = nil
     ) {
         self.container = container
         self.onNavigate = onNavigate
         self.templateTitle = templateTitle
-        _activeSheet = State(initialValue: initialKind)
+        self.editing = editing
+        _activeSheet = State(initialValue: editing?.item.kind.composeKind ?? initialKind)
     }
 
     var body: some View {
@@ -115,20 +123,26 @@ struct ApprovalComposeView: View {
             activeSheet = nil
             submitted = result
         }
+        // 고치는 결재와 같은 종류를 열 때만 기존 내용을 채워요.
+        let editing = editing.flatMap { $0.item.kind.composeKind == kind ? $0 : nil }
         switch kind {
         case .expense:
-            ExpenseRequestSheet(viewModel: container.makeExpenseRequestViewModel(), onFinish: onFinish)
+            let viewModel = container.makeExpenseRequestViewModel()
+            let _ = editing.map(viewModel.prefill)
+            ExpenseRequestSheet(viewModel: viewModel, onFinish: onFinish)
         case .staffing:
-            StaffingRequestSheet(viewModel: container.makeStaffingRequestViewModel(), onFinish: onFinish)
-        case .projectRequest:
-            RequestFormSheet(viewModel: container.makeRequestFormViewModel(kind: .project), onFinish: onFinish)
-        case .operationRequest:
-            RequestFormSheet(viewModel: container.makeRequestFormViewModel(kind: .operation), onFinish: onFinish)
-        case .etcDocument:
-            RequestFormSheet(
-                viewModel: container.makeRequestFormViewModel(kind: .etc, initialTitle: templateTitle ?? ""),
-                onFinish: onFinish
-            )
+            let viewModel = container.makeStaffingRequestViewModel()
+            let _ = editing.map(viewModel.prefill)
+            StaffingRequestSheet(viewModel: viewModel, onFinish: onFinish)
+        case .projectApproval:
+            let viewModel = container.makeProjectApprovalViewModel()
+            let _ = editing.map(viewModel.prefill)
+            ProjectApprovalSheet(viewModel: viewModel, onFinish: onFinish)
+        case .projectRequest, .operationRequest, .etcDocument:
+            let formKind: RequestFormKind = kind == .projectRequest ? .project : kind == .operationRequest ? .operation : .etc
+            let viewModel = container.makeRequestFormViewModel(kind: formKind, initialTitle: formKind == .etc ? templateTitle ?? "" : "")
+            let _ = editing.map(viewModel.prefill)
+            RequestFormSheet(viewModel: viewModel, onFinish: onFinish)
         }
     }
 }

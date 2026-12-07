@@ -4,11 +4,12 @@ import SwiftUI
 struct WorkspaceMenuProfileCard: View {
     let name: String
     let affiliation: String?
+    var photo: ProfilePhoto?
     let onEdit: () -> Void
 
     var body: some View {
         HStack(spacing: Spacing.md) {
-            AvatarView(size: 45)
+            AvatarView(size: 45, photo: photo)
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text("\(name) 님")
                     .tsFont(.subheadline)
@@ -25,7 +26,7 @@ struct WorkspaceMenuProfileCard: View {
                 .tsFont(.captionBold)
                 .foregroundStyle(Color.tsOnPrimary)
                 .padding(.horizontal, Spacing.md + Spacing.xxxs)
-                .frame(height: 33)
+                .frame(minHeight: 33)
                 .background(Color.tsPrimary, in: Capsule())
                 .buttonStyle(.plain)
         }
@@ -34,7 +35,7 @@ struct WorkspaceMenuProfileCard: View {
     }
 }
 
-/// 07-3 나에게 온 결재 요청 — 위쪽은 결재 탭으로, 아래 한 건은 결재 상세로
+/// 07-3 나에게 온 결재 요청 — 위쪽은 결재 목록으로, 아래 한 건은 결재 상세로
 struct ReceivedApprovalCard: View {
     let count: Int
     let latest: ApprovalItem?
@@ -64,7 +65,7 @@ struct ReceivedApprovalCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityHint("결재 탭으로 이동")
+            .accessibilityHint("결재 목록으로 이동")
             if let latest {
                 Button { onOpenItem(latest) } label: { ReceivedApprovalRow(item: latest) }
                     .buttonStyle(.plain)
@@ -86,7 +87,7 @@ private struct ReceivedApprovalRow: View {
                     .tsFont(.footnoteBold)
                     .foregroundStyle(Color.tsInk)
                     .lineLimit(1)
-                Text("\(item.requesterName) · \(item.requesterDepartment) · \(TSFormat.relative(item.updatedAt))")
+                Text("\(item.requesterText) · \(TSFormat.relative(item.updatedAt))")
                     .tsFont(.caption2)
                     .foregroundStyle(Color.tsInk3)
             }
@@ -101,47 +102,84 @@ private struct ReceivedApprovalRow: View {
     }
 }
 
-/// 07-3 메뉴 — 업무 대시보드 · 내 활동 · 팀 게시판 · 참여 프로젝트 · 예정된 일정 (· 문의 받은함)
-struct WorkspaceMenuList: View {
-    /// 문의 담당자에게만 11-5 문의 받은함 줄을 보여줘요.
-    var canAnswerInquiry = false
-    let onNavigate: (AppRoute) -> Void
-
-    private var rows: [(title: String, route: AppRoute)] {
-        var rows: [(title: String, route: AppRoute)] = [
-            ("업무 대시보드", .workspaceDashboard),
-            ("내 활동", .workspaceActivity),
-            ("팀 게시판", .board),
-            ("참여 프로젝트", .workspaceProjects),
-            ("예정된 일정", .workspaceSchedules)
-        ]
-        if canAnswerInquiry {
-            rows.append(("문의 받은함", .inquiryInbox))
-        }
-        return rows
+/// 07-3 메뉴 묶음 — 내 업무 · 팀 · 운영 관리. 게시판 · 문의 · 공지는 커뮤니티 탭으로 옮겼어요.
+struct WorkspaceMenuGroup: Identifiable, Equatable {
+    struct Row: Equatable {
+        let title: String
+        let route: AppRoute
     }
 
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { TSDivider() }
-                Button { onNavigate(row.route) } label: {
-                    HStack {
-                        Text(row.title)
-                            .tsFont(.calloutBold)
-                            .foregroundStyle(Color.tsInk)
-                        Spacer()
-                        TSIcon.chevronRight.sized(.base)
-                            .foregroundStyle(Color.tsInk3)
-                    }
-                    .frame(height: 55)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
+    let title: String
+    let rows: [Row]
+
+    var id: String { title }
+
+    static func groups(for user: AuthUser) -> [WorkspaceMenuGroup] {
+        var groups = [
+            WorkspaceMenuGroup(title: "내 업무", rows: [
+                Row(title: "결재", route: .approvals),
+                Row(title: "업무 대시보드", route: .workspaceDashboard),
+                Row(title: "일정", route: .workspaceSchedules),
+                Row(title: "참여 프로젝트", route: .workspaceProjects),
+                Row(title: "내 활동", route: .workspaceActivity)
+            ]),
+            WorkspaceMenuGroup(title: "팀", rows: [
+                Row(title: "전체 프로젝트", route: .workspaceProjectList),
+                Row(title: "팀원 소개", route: .memberDirectory),
+                Row(title: "Native 연혁", route: .nativeHistory)
+            ])
+        ]
+        var admin: [Row] = []
+        if user.can(.answerInquiry) { admin.append(Row(title: "문의 받은함", route: .inquiryInbox)) }
+        if user.can(.handleReports) { admin.append(Row(title: "신고 관리", route: .reportList)) }
+        if user.can(.approveSignups) { admin.append(Row(title: "가입 요청", route: .signupRequests)) }
+        if user.can(.manageMembers) { admin.append(Row(title: "멤버 관리", route: .memberAdmin)) }
+        if user.can(.manageFinancePermissions) { admin.append(Row(title: "재정 권한", route: .financePermissions)) }
+        if user.can(.manageBankImports) {
+            admin.append(Row(title: "은행 거래", route: .bankImports))
+            admin.append(Row(title: "재무 설정", route: .financeSettings))
         }
-        .padding(.horizontal, 18)
-        .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        if !admin.isEmpty {
+            groups.append(WorkspaceMenuGroup(title: "운영 관리", rows: admin))
+        }
+        return groups
+    }
+}
+
+/// 07-3 메뉴 한 묶음 — 작은 제목 + 흰 카드 안 줄 목록
+struct WorkspaceMenuList: View {
+    let group: WorkspaceMenuGroup
+    let onNavigate: (AppRoute) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text(group.title)
+                .tsFont(.captionBold)
+                .foregroundStyle(Color.tsInk3)
+                .padding(.leading, Spacing.xs)
+                .padding(.top, Spacing.xs)
+                .accessibilityAddTraits(.isHeader)
+            VStack(spacing: 0) {
+                ForEach(Array(group.rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 { TSDivider() }
+                    Button { onNavigate(row.route) } label: {
+                        HStack {
+                            Text(row.title)
+                                .tsFont(.calloutBold)
+                                .foregroundStyle(Color.tsInk)
+                            Spacer()
+                            TSIcon.chevronRight.sized(.base)
+                                .foregroundStyle(Color.tsInk3)
+                        }
+                        .frame(minHeight: 52)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 18)
+            .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+        }
     }
 }
 

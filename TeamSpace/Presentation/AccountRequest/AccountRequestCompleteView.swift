@@ -63,7 +63,7 @@ private struct ReceiptCard: View {
             TSDivider()
             KeyValueRow(title: "이메일", value: receipt.email)
             TSDivider()
-            KeyValueRow(title: "소속", value: receipt.department.displayName)
+            KeyValueRow(title: "소속", value: receipt.department)
             TSDivider()
             KeyValueRow(title: "요청 상태") {
                 StatusBadge(status: receipt.status)
@@ -79,7 +79,7 @@ private struct ReceiptCard: View {
         receipt: AccountRequestReceipt(
             name: "옥물결",
             email: "s26043@gsm.hs.kr",
-            department: .design,
+            department: "Design & Client",
             status: .reviewing,
             requestedAt: Date()
         ),

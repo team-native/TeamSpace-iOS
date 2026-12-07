@@ -4,11 +4,14 @@ import SwiftUI
 struct ProjectListView: View {
     @State private var viewModel: ProjectListViewModel
     private let onNavigate: (AppRoute) -> Void
+    /// Admin — 프로젝트 등록 버튼
+    private let canRegister: Bool
 
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: ProjectListViewModel, onNavigate: @escaping (AppRoute) -> Void) {
+    init(viewModel: ProjectListViewModel, canRegister: Bool = false, onNavigate: @escaping (AppRoute) -> Void) {
         _viewModel = State(initialValue: viewModel)
+        self.canRegister = canRegister
         self.onNavigate = onNavigate
     }
 
@@ -26,13 +29,25 @@ struct ProjectListView: View {
                 content
                 Button("내 참여 신청 현황") { onNavigate(.myApplications) }
                     .buttonStyle(.tsSecondary)
+                ProjectApprovalBanner { onNavigate(.projectApprovalCompose) }
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.bottom, Spacing.xxxl)
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "전체 프로젝트", onBack: { dismiss() })
+            TSNavigationBar(title: "전체 프로젝트", onBack: { dismiss() }) {
+                if canRegister {
+                    Button { onNavigate(.projectCompose) } label: {
+                        TSIcon.plus.sized(.base, weight: .bold)
+                            .foregroundStyle(Color.tsOnPrimary)
+                            .frame(width: 38, height: 38)
+                            .background(Color.tsPrimary, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("프로젝트 등록")
+                }
+            }
                 .padding(.horizontal, Spacing.screen)
                 .padding(.bottom, Spacing.sm)
                 .background(Color.tsBackground)
@@ -107,7 +122,7 @@ private struct ProjectFilterBar: View {
                     .tsFont(.captionBold)
                     .foregroundStyle(Color.tsOnPrimary)
                     .padding(.horizontal, Spacing.md + Spacing.xxxs)
-                    .frame(height: 30)
+                    .frame(minHeight: 30)
                     .background(Color.tsPrimary, in: Capsule())
                 }
                 FilterChip(title: "모집 중만", isSelected: viewModel.recruitingOnly) { viewModel.recruitingOnly.toggle() }
@@ -149,5 +164,33 @@ struct ProjectCard: View {
 #Preview {
     NavigationStack {
         ProjectListView(viewModel: DIContainer.preview().makeProjectListViewModel(), onNavigate: { _ in })
+    }
+}
+
+/// 08-1 아래 — 새 프로젝트는 결재로 승인받아 올려요.
+private struct ProjectApprovalBanner: View {
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(spacing: Spacing.md) {
+                IconTile(icon: .clipboardCheck, iconSize: .xlLarge, tileSize: 42)
+                VStack(alignment: .leading, spacing: Spacing.xxxs) {
+                    Text("프로젝트 승인 요청")
+                        .tsFont(.calloutBold)
+                        .foregroundStyle(Color.tsInk)
+                    Text("결재로 올리고, 최종 승인되면 전체 프로젝트에 올라가요.")
+                        .tsFont(.caption)
+                        .foregroundStyle(Color.tsInk3)
+                }
+                Spacer(minLength: 0)
+                TSIcon.chevronRight.sized(.mdLarge)
+                    .foregroundStyle(Color.tsInk3)
+            }
+            .padding(Spacing.lg)
+            .background(Color.tsSurface, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

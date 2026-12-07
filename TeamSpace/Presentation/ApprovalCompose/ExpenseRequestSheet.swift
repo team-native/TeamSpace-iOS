@@ -31,6 +31,7 @@ struct ExpenseRequestSheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { actions }
+        .task { await viewModel.loadProjects() }
         .background(Color.tsSurface)
         .sheet(isPresented: $viewModel.isDatePickerPresented) {
             UseDatePickerSheet(date: $viewModel.useDate)
@@ -97,8 +98,14 @@ private struct ExpenseFormFields: View {
                 }
             }
             ComposeField(label: "프로젝트 · 사용처") {
-                TextField("예) Book-on", text: $viewModel.project)
-                    .tsFont(.callout)
+                Menu {
+                    Picker("프로젝트", selection: $viewModel.project) {
+                        Text("선택 안 함").tag("")
+                        ForEach(viewModel.projectNames, id: \.self) { Text($0).tag($0) }
+                    }
+                } label: {
+                    ComposeValueLabel(value: viewModel.project.isEmpty ? nil : viewModel.project, placeholder: "선택해 주세요")
+                }
             }
         }
         ComposeField(label: "요청 내용") {

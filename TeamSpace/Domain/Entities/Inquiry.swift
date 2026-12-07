@@ -6,10 +6,13 @@ enum InquiryDepartment: String, UnknownCaseDecodable, Encodable, Hashable, CaseI
     case nativeOps = "NATIVE_OPS"
     case pmo = "PMO"
     case fa = "FA"
+    case founder = "FOUNDER"
+    /// 책임심의 — Founder 가 받아요. 서버 유형에 아직 없어 "불편 신고" + 제목 머리표로 보내요 (웹과 같음).
+    case review = "REVIEW"
     case unknown = "UNKNOWN"
 
     static let unknownCase: InquiryDepartment = .unknown
-    static let selectable: [InquiryDepartment] = [.leader, .nativeOps, .pmo, .fa]
+    static let selectable: [InquiryDepartment] = [.nativeOps, .pmo, .fa, .leader, .founder, .review]
 }
 
 extension InquiryStatus {
@@ -57,8 +60,8 @@ struct InquiryReference: Equatable, Sendable {
     }
 
     let kind: Kind
-    /// 없으면 목록으로 가요.
-    let id: Int?
+    /// 규칙은 문서 slug, 공지는 숫자 id. 없으면 목록으로 가요.
+    let id: String?
     let title: String
     /// 예) "우선순위, 진행 방법 등"
     let summary: String
@@ -69,6 +72,19 @@ struct InquiryDetail: Equatable, Sendable {
     let inquiry: InquirySummary
     let history: [InquiryHistory]
     let reference: InquiryReference?
+    /// 답변 뒤에 이어서 보낸 추가 메시지 (오래된 순)
+    var followUps: [InquiryFollowUp] = []
+    /// 작성자가 "해결됐어요"를 누른 시각 (POST /inquiries/{id}/resolve)
+    var resolvedAt: Date?
+
+    var isResolved: Bool { resolvedAt != nil }
+}
+
+/// 11-4 추가 메시지 — 서버 `replies` 한 건 (익명 문의 작성자는 "익명")
+struct InquiryFollowUp: Equatable, Sendable {
+    let text: String
+    let author: String
+    let sentAt: Date
 }
 
 /// 11-2 문의 · 건의 작성 내용
@@ -116,5 +132,6 @@ struct InquiryReplyDraft: Equatable, Sendable {
     var kind: Kind = .answer
     var body = ""
     /// 함께 보여줄 규칙
-    var referenceRuleId: Int?
+    /// 규칙 문서 slug
+    var referenceRuleId: String?
 }

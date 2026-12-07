@@ -19,10 +19,10 @@ struct TSSegmentedControl<Item: Hashable>: View {
                     Text(title(item))
                         .tsFont(isSelected ? .captionBold : .captionMedium)
                         .foregroundStyle(isSelected ? Color.tsInk : Color.tsInk3)
-                        .frame(maxWidth: .infinity, minHeight: 34)
+                        .frame(maxWidth: .infinity, minHeight: 40)
                         .background {
                             if isSelected {
-                                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
                                     .fill(Color.tsSurface)
                                     .tsShadow(.card)
                                     .matchedGeometryEffect(id: "selection", in: namespace)

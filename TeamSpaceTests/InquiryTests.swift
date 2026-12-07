@@ -44,7 +44,8 @@ final class InquiryTests: XCTestCase {
         XCTAssertEqual(detail.history.map(\.status), [.received, .reviewing, .answered])
         XCTAssertTrue(detail.history.first?.detailText.hasSuffix("NativeOps에 전달") == true)
         XCTAssertTrue(detail.inquiry.reply?.body.hasPrefix("좋은 의견 감사합니다.") == true)
-        XCTAssertEqual(detail.reference?.route, .ruleDetail(id: 5))
+        XCTAssertEqual(detail.reference?.route, .ruleDetail(id: "meeting-principles"), "payload 에 reference 가 있으면 읽어요 (백엔드 협의안)")
+        XCTAssertEqual(detail.history.last?.actor, "양지우", "답변한 사람은 answer.who")
         XCTAssertEqual(viewModel.followUpTitle, "이 답변에 후속 문의하기")
     }
 
@@ -53,13 +54,31 @@ final class InquiryTests: XCTestCase {
         let rejected = container.makeInquiryDetailViewModel(inquiryId: 41)
         await rejected.load()
         XCTAssertEqual(rejected.detail?.inquiry.status, .rejected)
-        XCTAssertEqual(rejected.detail?.reference?.route, .notices)
-        XCTAssertEqual(rejected.detail?.reference?.linkTitle, "공지 보기")
+        XCTAssertEqual(rejected.detail?.history.map(\.status), [.received, .reviewing, .rejected])
         XCTAssertEqual(rejected.followUpTitle, "다시 문의하기")
 
         let reviewing = container.makeInquiryDetailViewModel(inquiryId: 43)
         await reviewing.load()
         XCTAssertNil(reviewing.followUpTitle, "처리 중에는 후속 문의 버튼이 없어요")
+    }
+
+    func testServerInquiryDecoding() throws {
+        let json = #"{"items":[{"id":"9","type":"문의","dept":"FA","title":"정산","body":"언제 되나요","anonymous":true,"author":"익명","status":"해결됨","steps":["2026-10-20T09:30:00.123456+09:00","2026-10-21T10:00:00+09:00","2026-10-22T11:00:00+09:00"],"answer":{"who":"김민준","whoId":"2","at":"2026-10-22T11:00:00+09:00","text":"이번 주에 돼요."},"replies":[]},{"id":"8","type":"건의","dept":"NativeOps","title":"공간","body":"주말","anonymous":false,"author":"옥물결","status":"접수","steps":["2026-10-19T09:00:00","",""],"answer":null,"replies":[]}],"nextCursor":"8"}"#
+        let page = try JSONCoder.makeDecoder().decode(CursorPageDTO<ServerInquiryDTO>.self, from: Data(json.utf8))
+        XCTAssertEqual(page.nextCursor, "8", "id 커서")
+
+        let solved = page.items[0].toDetail()
+        XCTAssertEqual(solved.inquiry.id, 9)
+        XCTAssertEqual(solved.inquiry.department, .fa)
+        XCTAssertEqual(solved.inquiry.status, .answered, "해결됨은 답변 완료로 봐요")
+        XCTAssertEqual(solved.inquiry.reply?.body, "이번 주에 돼요.")
+        XCTAssertEqual(solved.history.map(\.status), [.received, .reviewing, .answered])
+        XCTAssertEqual(solved.history.first?.note, "FA에 전달")
+
+        let received = page.items[1].toDetail()
+        XCTAssertEqual(received.inquiry.department, .nativeOps)
+        XCTAssertEqual(received.history.map(\.status), [.received], "빈 단계는 건너뛰어요")
+        XCTAssertNil(received.inquiry.reply)
     }
 
     // MARK: 11-2 문의 작성 · 11-3 접수
@@ -88,6 +107,112 @@ final class InquiryTests: XCTestCase {
         XCTAssertEqual(detail.detail?.history.map(\.note), ["NativeOps에 전달"])
     }
 
+    func testReviewInquiryGoesToFounderWithTitleTag() async throws {
+        XCTAssertEqual(InquiryDepartment.selectable.map(\.title), ["NativeOps", "PMO", "FA", "Leader", "Founder", "책임심의"])
+        let container = makeContainer()
+        let compose = container.makeInquiryComposeViewModel(context: .blank)
+        compose.draft.department = .review
+        XCTAssertEqual(compose.draft.department.scopeText, "책임심의 · 책임 있는 판단이 필요한 일 · Founder가 받아요")
+        compose.draft.title = "프로젝트 중단 결정 검토 요청"
+        compose.draft.body = "결정 과정을 다시 봐 주세요."
+        await compose.submit()
+        let submitted = try XCTUnwrap(compose.submitted)
+
+        let mine = container.makeMyInquiriesViewModel()
+        await mine.load()
+        let item = try XCTUnwrap(mine.inquiries.first { $0.id == submitted.id })
+        XCTAssertEqual(item.department, .review, "제목 머리표로 책임심의를 알아봐요")
+        XCTAssertEqual(item.title, "프로젝트 중단 결정 검토 요청", "머리표는 떼고 보여줘요")
+
+        let json = #"{"id":"9","type":"불편 신고","dept":"Founder","title":"[책임심의] 검토","body":"b","anonymous":true,"status":"접수","steps":["2026-12-05T10:00:00+09:00","",""]}"#
+        let decoded = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(json.utf8)).toEntity()
+        XCTAssertEqual(decoded.department, .review)
+        XCTAssertEqual(decoded.title, "검토")
+        let founder = #"{"id":"10","type":"문의","dept":"Founder","title":"질문","body":"b","anonymous":false,"status":"접수"}"#
+        XCTAssertEqual(try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(founder.utf8)).toEntity().department, .founder)
+    }
+
+    func testFollowUpIsAddedToSameInquiry() async throws {
+        let container = makeContainer()
+        let detail = container.makeInquiryDetailViewModel(inquiryId: 42)
+        await detail.load()
+        let inquiry = try XCTUnwrap(detail.detail?.inquiry)
+        let before = container.makeMyInquiriesViewModel()
+        await before.load()
+        let countBefore = before.inquiries.count
+
+        let compose = container.makeInquiryComposeViewModel(context: .followUp(inquiry))
+        compose.draft.body = "예약 기준에 주말도 포함되나요?"
+        await compose.submit()
+
+        XCTAssertEqual(compose.submitted?.id, 42, "새 문의가 아니라 같은 문의예요")
+        XCTAssertNil(compose.errorMessage)
+        let mine = container.makeMyInquiriesViewModel()
+        await mine.load()
+        XCTAssertEqual(mine.inquiries.count, countBefore, "문의 수는 그대로")
+
+        let reloaded = container.makeInquiryDetailViewModel(inquiryId: 42)
+        await reloaded.load()
+        XCTAssertEqual(reloaded.detail?.followUps.map(\.text), ["예약 기준에 주말도 포함되나요?"])
+    }
+
+    func testInquiryRepliesDecoding() throws {
+        let json = #"""
+        {"id":"3","dept":"NativeOps","title":"문의","body":"본문","anonymous":true,"status":"답변 완료",
+         "steps":["2026-10-01T09:00:00+09:00","",""],"answer":null,
+         "replies":[{"text":"추가로 궁금해요","at":"2026-10-03T10:00:00+09:00","who":"익명"},{"text":""}]}
+        """#
+        let dto = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(json.utf8))
+        let detail = dto.toDetail()
+        XCTAssertEqual(detail.followUps.map(\.text), ["추가로 궁금해요"], "빈 메시지는 빼요")
+        XCTAssertEqual(detail.followUps.first?.author, "익명")
+    }
+
+    // MARK: 11-4 해결됐어요 (POST /inquiries/{id}/resolve)
+
+    func testResolveAnsweredInquiry() async throws {
+        let container = makeContainer()
+        let viewModel = container.makeInquiryDetailViewModel(inquiryId: 42)
+        await viewModel.load()
+        XCTAssertTrue(viewModel.canResolve)
+        XCTAssertNil(viewModel.resolvedText)
+
+        await viewModel.resolve()
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.detail?.isResolved, true)
+        XCTAssertFalse(viewModel.canResolve, "한 번 해결하면 버튼이 사라져요")
+        XCTAssertEqual(viewModel.toastMessage, "해결됨으로 표시했어요")
+        XCTAssertEqual(viewModel.followUpTitle, "이 답변에 후속 문의하기", "해결해도 후속 문의는 보낼 수 있어요")
+        XCTAssertTrue(viewModel.resolvedText?.hasSuffix("해결됨으로 표시했어요") == true)
+
+        let reopened = container.makeInquiryDetailViewModel(inquiryId: 42)
+        await reopened.load()
+        XCTAssertEqual(reopened.detail?.isResolved, true, "다시 열어도 해결됨")
+        XCTAssertEqual(reopened.detail?.inquiry.status, .answered, "해결됨은 답변 완료 목록에 그대로 있어요")
+    }
+
+    func testResolveHiddenBeforeAnswer() async {
+        let container = makeContainer()
+        for id in [41, 43, 44] {
+            let viewModel = container.makeInquiryDetailViewModel(inquiryId: id)
+            await viewModel.load()
+            XCTAssertFalse(viewModel.canResolve, "답변 전 · 반려 문의는 해결할 수 없어요 (\(id))")
+            await viewModel.resolve()
+            XCTAssertEqual(viewModel.detail?.isResolved, false)
+        }
+    }
+
+    func testResolvedInquiryDecoding() throws {
+        let json = #"{"id":"7","dept":"NativeOps","title":"t","body":"b","anonymous":true,"status":"해결됨","steps":["2026-11-01T09:00:00+09:00","","2026-11-02T10:00:00+09:00"],"answer":{"who":"양지우","at":"2026-11-02T10:00:00+09:00","text":"a"},"resolvedAt":"2026-11-03T08:00:00+09:00"}"#
+        let dto = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(json.utf8))
+        let detail = dto.toDetail()
+        XCTAssertEqual(detail.inquiry.status, .answered)
+        XCTAssertEqual(detail.resolvedAt, ServerDate.parse("2026-11-03T08:00:00+09:00"))
+
+        let legacy = #"{"id":"8","dept":"NativeOps","title":"t","body":"b","status":"답변 완료","steps":[]}"#
+        XCTAssertNil(try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(legacy.utf8)).toDetail().resolvedAt)
+    }
+
     func testComposeContexts() async throws {
         let container = makeContainer()
         let detail = container.makeInquiryDetailViewModel(inquiryId: 42)
@@ -98,6 +223,12 @@ final class InquiryTests: XCTestCase {
         XCTAssertTrue(followUp.isFollowUp)
         XCTAssertEqual(followUp.draft.title, "[후속] 회의실 예약 기준을 정해 주세요")
         XCTAssertEqual(followUp.draft.followUpOf, 42)
+
+        let retry = InquirySummary(
+            id: 7, department: .fa, title: "반려된 문의", body: "", isAnonymous: true,
+            createdAt: Date(), status: .rejected, reply: nil
+        )
+        XCTAssertNil(InquiryComposeContext.followUp(retry).followUpOf, "반려된 문의는 새 문의로 다시 접수해요")
 
         let access = container.makeInquiryComposeViewModel(context: InquiryComposeContext(department: .fa, title: "권한"))
         access.draft.isAnonymous = false
@@ -130,7 +261,7 @@ final class InquiryTests: XCTestCase {
         XCTAssertEqual(unassigned.actionTitle, "문의 확인 · 담당 배정")
         XCTAssertEqual(unassigned.authorText, "익명 · 신원 표시 안 함")
         XCTAssertEqual(viewModel.items.first?.authorText, "실명 · 이시우")
-        XCTAssertTrue(viewModel.items.first { $0.id == 51 }?.assigneeText.hasSuffix("자료 검토 시작") == true)
+        XCTAssertTrue(viewModel.items.first { $0.id == 51 }?.assigneeText.hasSuffix("검토 시작") == true, "서버는 단계 메모가 없어 단계 이름으로 채워요")
 
         XCTAssertEqual(viewModel.recentLogs.first?.title, "신규 구성원 안내 자료를 제안해요")
         XCTAssertTrue(viewModel.recentLogs.first?.detailText.hasSuffix("양지우 · 접수 → 검토 중") == true)
@@ -144,22 +275,22 @@ final class InquiryTests: XCTestCase {
     func testAssignThenAnswerWithRule() async throws {
         let viewModel = makeContainer().makeInquiryReviewViewModel(inquiryId: 52, user: manager)
         await viewModel.load()
-        XCTAssertEqual(viewModel.assignees, ["양지우", "이시우", "안율"])
+        XCTAssertEqual(viewModel.assignees, ["양지우"], "서버가 담당자 목록을 주지 않아 나에게만 배정해요")
         XCTAssertFalse(viewModel.rules.isEmpty)
 
-        await viewModel.assign("안율")
-        XCTAssertEqual(viewModel.item?.assignee, "안율")
+        await viewModel.assign("양지우")
+        XCTAssertEqual(viewModel.item?.assignee, "양지우")
         XCTAssertEqual(viewModel.item?.inquiry.status, .reviewing, "배정하면 검토 중")
         XCTAssertEqual(viewModel.statusChangeText, "검토 중 → 답변 완료")
 
         viewModel.draft.body = "평일 9시부터 22시까지 이용할 수 있어요."
-        viewModel.draft.referenceRuleId = 8
+        viewModel.draft.referenceRuleId = "onboarding"
         XCTAssertEqual(viewModel.selectedRule?.title, "신규 멤버 온보딩 규칙")
         await viewModel.submit()
 
         XCTAssertEqual(viewModel.item?.inquiry.status, .answered)
         XCTAssertEqual(viewModel.item?.reference?.title, "신규 멤버 온보딩 규칙")
-        XCTAssertEqual(viewModel.item?.history.last?.actor, "안율")
+        XCTAssertEqual(viewModel.item?.history.last?.actor, "양지우")
         XCTAssertFalse(viewModel.isEditable)
         XCTAssertEqual(viewModel.toastMessage, "공식 답변을 등록했어요")
     }
@@ -188,6 +319,15 @@ final class InquiryTests: XCTestCase {
         let answered = container.makeInquiryReviewViewModel(inquiryId: 42, user: manager)
         await answered.load()
         XCTAssertFalse(answered.isEditable, "답변이 끝난 문의는 고칠 수 없어요")
+    }
+
+    func testAdminRequestsUseServerShape() throws {
+        let reject = ServerInquiryPatchRequestDTO(status: InquiryStatus.rejected.serverValue, answer: "어려워요")
+        let rejectJSON = try XCTUnwrap(String(data: JSONCoder.makeEncoder().encode(reject), encoding: .utf8))
+        XCTAssertTrue(rejectJSON.contains(#""status":"반려""#))
+        let answer = ServerInquiryAnswerRequestDTO(text: "답변", referenceRuleId: "8")
+        let answerJSON = try XCTUnwrap(String(data: JSONCoder.makeEncoder().encode(answer), encoding: .utf8))
+        XCTAssertTrue(answerJSON.contains(#""referenceRuleId":"8""#), "서버 answer 는 dict[str, str] 이라 문자열로 보내요")
     }
 
     // MARK: 연결

@@ -29,20 +29,23 @@ struct WorkspaceMenuView: View {
                         onNavigate(.workspaceSettings)
                     }
                 }
-                .frame(height: 44)
+                .frame(minHeight: 44)
                 .padding(.top, Spacing.xs)
                 WorkspaceMenuProfileCard(
                     name: viewModel.user.name,
                     affiliation: viewModel.affiliation,
+                    photo: viewModel.photo,
                     onEdit: { onNavigate(.workspaceProfile) }
                 )
                 ReceivedApprovalCard(
                     count: viewModel.waitingApprovals.count,
                     latest: viewModel.latestWaiting,
-                    onOpenTab: { onSelectTab(.approval) },
+                    onOpenTab: { onNavigate(.approvals) },
                     onOpenItem: { onNavigate(.approvalDetail(documentId: $0.id)) }
                 )
-                WorkspaceMenuList(canAnswerInquiry: viewModel.user.can(.answerInquiry), onNavigate: onNavigate)
+                ForEach(WorkspaceMenuGroup.groups(for: viewModel.user)) { group in
+                    WorkspaceMenuList(group: group, onNavigate: onNavigate)
+                }
                 WorkspacePrivacyNote()
             }
             .padding(.horizontal, Spacing.screen)

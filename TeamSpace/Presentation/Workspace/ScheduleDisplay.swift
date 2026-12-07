@@ -80,8 +80,10 @@ extension ScheduleAgendaItem {
     }
 }
 
-/// 07-7 달력 한 칸 (앞쪽 빈칸은 date == nil)
+/// 07-7 달력 한 칸 — 앞뒤 칸은 지난달 · 다음 달 날짜를 흐리게 채워요 (웹 캘린더와 같음)
 struct CalendarDay: Identifiable, Equatable {
     let id: Int
-    let date: Date?
+    let date: Date
+    /// 이번 달 날짜면 true, 앞뒤를 채운 날짜면 false
+    let isInMonth: Bool
 }

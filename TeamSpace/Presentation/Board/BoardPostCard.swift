@@ -11,6 +11,9 @@ struct BoardPostCard: View {
             WorkspaceCard {
                 HStack {
                     StatusBadge(status: post.category, size: .small)
+                    if post.isPinned {
+                        StatusBadge(title: "고정", tone: .primary, size: .small)
+                    }
                     Spacer(minLength: Spacing.sm)
                     Text(TSFormat.dayTime(post.createdAt, now: now))
                         .tsFont(.caption2)
@@ -54,7 +57,7 @@ struct BoardAuthorLabel: View {
             if post.isAnonymous {
                 IconTile(icon: .anonymous, iconSize: .sm, tileSize: 22, tint: .tsInk2, background: .tsSurface2, isCircle: true)
             } else {
-                AvatarView(size: 22)
+                AvatarView(size: 22, photo: post.authorPhoto)
             }
             Text(post.authorText)
                 .tsFont(.caption)
