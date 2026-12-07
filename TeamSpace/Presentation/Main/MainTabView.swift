@@ -67,7 +67,7 @@ struct MainTabView: View {
                 onSelectTab: { selectedTab = $0 }
             )
         case .community:
-            CommunityHubView(user: user, onNavigate: { push($0, in: .community) })
+            BoardView(viewModel: container.makeBoardViewModel(), onNavigate: { push($0, in: .community) }, isCommunityRoot: true)
         case .documents:
             LibraryView(viewModel: container.makeLibraryViewModel(), onNavigate: { push($0, in: .documents) })
         case .workspace:

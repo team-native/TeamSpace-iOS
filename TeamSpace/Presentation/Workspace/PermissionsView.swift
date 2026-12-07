@@ -16,7 +16,7 @@ struct PermissionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.md) {
-                    WorkspacePageTitle(eyebrow: "역할과 권한 안내", title: "내가 할 수 있는 일을 확인해요")
+                    WorkspacePageTitle(title: "내가 할 수 있는 일을 확인해요", subtitle: "역할과 권한 안내")
                     StatusBadge(title: "권한 정책 예시 · 운영 확정 필요", tone: .violet, size: .small)
                 }
                 WorkspaceNote(message: "역할별 범위는 화면 설계를 위한 예시이며 사용자에게 확정된 운영정책이 아니에요. 실제 권한은 운영자 검토 후 부여돼요.")

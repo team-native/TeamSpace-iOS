@@ -49,7 +49,7 @@ struct NoticeComposeView: View {
     private var composeForm: some View {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     StatusBadge(title: "공지 게시 권한 · NativeOps", tone: .primary, size: .small)
-                    WorkspacePageTitle(eyebrow: "대상과 게시 시점을 확인한 뒤 공지해 주세요.", title: "팀에 필요한 소식을 전해요")
+                    WorkspacePageTitle(title: "팀에 필요한 소식을 전해요", subtitle: "대상과 게시 시점을 확인한 뒤 공지해 주세요.")
                 }
                 NoticeAudienceSection(viewModel: viewModel)
                 NoticeTextSection(viewModel: viewModel)

@@ -89,6 +89,12 @@ extension TSFontStyle {
         .system(size: scaledSize(for: dynamicTypeSize), weight: weight)
     }
 
+    /// 여러 줄일 때 줄 사이 — 한글이 붙어 보이지 않게 제목은 글자 크기의 25%, 본문은 40%
+    func lineSpacing(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
+        let ratio: CGFloat = size >= 19 ? 0.25 : 0.4
+        return (scaledSize(for: dynamicTypeSize) * ratio).rounded()
+    }
+
     func scaledSize(for dynamicTypeSize: DynamicTypeSize) -> CGFloat {
         guard scalesWithDynamicType else { return size }
         let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
@@ -101,7 +107,9 @@ private struct TSFontModifier: ViewModifier {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     func body(content: Content) -> some View {
-        content.font(style.font(for: dynamicTypeSize))
+        content
+            .font(style.font(for: dynamicTypeSize))
+            .lineSpacing(style.lineSpacing(for: dynamicTypeSize))
     }
 }
 

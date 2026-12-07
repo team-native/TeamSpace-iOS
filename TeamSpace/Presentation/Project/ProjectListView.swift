@@ -19,7 +19,7 @@ struct ProjectListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    WorkspacePageTitle(eyebrow: "나에게 맞는 프로젝트를 찾아 함께 만들어 나가요", title: "함께할 프로젝트를 찾아요")
+                    WorkspacePageTitle(title: "함께할 프로젝트를 찾아요", subtitle: "나에게 맞는 프로젝트를 찾아 함께 만들어 나가요")
                     Text("내 참여 여부와 관계없이 조직의 프로젝트를 살펴보세요.")
                         .tsFont(.footnote)
                         .foregroundStyle(Color.tsInk2)

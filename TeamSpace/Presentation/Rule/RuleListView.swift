@@ -20,7 +20,7 @@ struct RuleListView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
-                    WorkspacePageTitle(eyebrow: "달라진 규칙, 놓치지 않게 확인해요", title: "우리 팀의 기준을 읽어요")
+                    WorkspacePageTitle(title: "우리 팀의 기준을 읽어요", subtitle: "달라진 규칙, 놓치지 않게 확인해요")
                     Text("PDF를 내려받지 않아도 조항별로 바로 읽고, 달라진 내용을 비교할 수 있어요.")
                         .tsFont(.footnote)
                         .foregroundStyle(Color.tsInk2)

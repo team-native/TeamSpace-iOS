@@ -15,7 +15,7 @@ struct MyApplicationsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                WorkspacePageTitle(eyebrow: "내가 낸 신청이 어디까지 왔는지 확인해요", title: "함께할 준비를 하고 있어요")
+                WorkspacePageTitle(title: "함께할 준비를 하고 있어요", subtitle: "내가 낸 신청이 어디까지 왔는지 확인해요")
                 FlowLayout(spacing: Spacing.xs) {
                     ForEach(ApplicationFilter.allCases, id: \.self) { filter in
                         FilterChip(

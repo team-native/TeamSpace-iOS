@@ -8,10 +8,7 @@ struct NativeHistoryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                WorkspacePageTitle(eyebrow: "HISTORY", title: "Native 연혁")
-                Text("2026년 3월 9명으로 시작해 지금까지, Native가 걸어온 길이에요.")
-                    .tsFont(.footnote)
-                    .foregroundStyle(Color.tsInk2)
+                WorkspacePageTitle(title: "Native 연혁", subtitle: "2026년 3월 9명으로 시작해 지금까지, Native가 걸어온 길이에요.")
                 VStack(alignment: .leading, spacing: Spacing.xl) {
                     ForEach(months) { month in
                         HistoryMonthSection(month: month)

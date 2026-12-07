@@ -163,18 +163,21 @@ struct WorkspaceNote: View {
 
 /// 07 화면 위 작은 파란 설명 + 큰 제목
 struct WorkspacePageTitle: View {
-    let eyebrow: String
     let title: String
+    /// 제목 아래 회색 안내 한 줄 (제목 위 작은 파란 라벨은 없앴어요)
+    var subtitle: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            Text(eyebrow)
-                .tsFont(.micro)
-                .foregroundStyle(Color.tsPrimary)
+        VStack(alignment: .leading, spacing: Spacing.sm) {
             Text(title)
                 .tsFont(.title3)
                 .foregroundStyle(Color.tsInk)
                 .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle)
+                    .tsFont(.footnote)
+                    .foregroundStyle(Color.tsInk2)
+            }
         }
         .padding(.top, Spacing.sm)
     }

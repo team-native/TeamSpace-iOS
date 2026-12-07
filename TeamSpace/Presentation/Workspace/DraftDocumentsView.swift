@@ -15,7 +15,7 @@ struct DraftDocumentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                WorkspacePageTitle(eyebrow: "작성했던 곳부터, 내 생각을 다시 적어나갈 수 있어요", title: "작성하던 곳부터 이어가요")
+                WorkspacePageTitle(title: "작성하던 곳부터 이어가요", subtitle: "작성했던 곳부터, 내 생각을 다시 적어나갈 수 있어요")
                 WorkspaceNote(message: syncMessage)
                 content
                 WebContinueCard()

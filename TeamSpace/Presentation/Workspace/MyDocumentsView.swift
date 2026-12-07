@@ -15,7 +15,7 @@ struct MyDocumentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                WorkspacePageTitle(eyebrow: "내 문서를 쉽고 빠르게 보거나 찾을 수 있어요", title: "제출부터 결과까지 한눈에")
+                WorkspacePageTitle(title: "제출부터 결과까지 한눈에", subtitle: "내 문서를 쉽고 빠르게 보거나 찾을 수 있어요")
                 SearchField(placeholder: "문서 제목, 프로젝트 검색", text: $viewModel.query)
                 MyDocumentFilters(viewModel: viewModel)
                 content
