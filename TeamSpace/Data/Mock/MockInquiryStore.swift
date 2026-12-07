@@ -153,7 +153,7 @@ final class MockInquiryStore: @unchecked Sendable {
         defer { lock.unlock() }
         let id = (records.map(\.summary.id).max() ?? 0) + 1
         let now = Date()
-        let department = InquiryDepartment.from(dept: request.dept, title: request.title)
+        let department = InquiryDepartment.from(dept: request.dept, type: request.type, title: request.title)
         let summary = InquirySummaryDTO(
             id: id, department: department, title: request.title, body: request.body,
             isAnonymous: request.anonymous, createdAt: now, status: .received, reply: nil
@@ -194,7 +194,7 @@ final class MockInquiryStore: @unchecked Sendable {
         }
         var fields: [String: Any] = [:]
         fields["id"] = String(summary.id)
-        fields["type"] = "문의"
+        fields["type"] = summary.department == .review ? InquiryDepartment.reviewServerType : "문의"
         fields["dept"] = summary.department.serverValue
         fields["title"] = summary.title
         fields["body"] = summary.body

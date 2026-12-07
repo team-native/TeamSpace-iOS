@@ -665,7 +665,7 @@ struct MockTransport: HTTPTransport {
             guard (1...100).contains(limit) else { return try respond(request, status: 422, json: #"{"detail":"limit 범위가 아니에요."}"#) }
             return try respond(request, status: 200, json: inquiryStore.mineJSON(cursor: query["cursor"], limit: limit))
         case ("POST", 1):
-            let types: Set<String> = ["문의", "건의", "불편 신고"]
+            let types: Set<String> = ["문의", "건의", "불편 신고", "책임심의"]
             guard
                 let body = request.httpBody,
                 let dto = try? JSONDecoder().decode(ServerInquiryCreateRequestDTO.self, from: body),

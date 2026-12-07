@@ -79,7 +79,7 @@ struct ServerInquiryDTO: Decodable {
 
     var departmentValue: InquiryDepartment { department }
 
-    private var department: InquiryDepartment { InquiryDepartment.from(dept: dept, title: rawTitle) }
+    private var department: InquiryDepartment { InquiryDepartment.from(dept: dept, type: type, title: rawTitle) }
     private var inquiryStatus: InquiryStatus { InquiryStatus(serverValue: status) }
     private var receivedAt: Date { steps.first.flatMap { $0 } ?? createdAt ?? Date() }
 
@@ -172,7 +172,7 @@ struct ServerInquiryCommentRequestDTO: Codable, Equatable {
 
 /// POST /inquiries 요청
 struct ServerInquiryCreateRequestDTO: Codable, Equatable {
-    /// 서버 값: 문의 · 건의 · 불편 신고 — 앱 작성 화면은 종류를 고르지 않아 "문의"
+    /// 서버 값: 문의 · 건의 · 불편 신고 · 책임심의 — 앱 작성 화면은 종류를 고르지 않아 "문의" (책임심의만 따로)
     static let defaultType = "문의"
 
     let type: String
@@ -234,14 +234,14 @@ extension InquiryDepartment {
         }
     }
 
-    /// 책임심의 제목 머리표 — 웹 `REVIEW_TAG` 와 같아요.
+    /// 서버 문의 유형 "책임심의" (서버 develop #31) — 서버가 dept 를 Founder 로 맞춰요.
+    static let reviewServerType = "책임심의"
+    /// 서버에 책임심의 유형이 생기기 전 "불편 신고" + 이 머리표로 보낸 글도 책임심의로 읽어요. (웹 `REVIEW_TAG`)
     static let reviewTitleTag = "[책임심의] "
-    /// 책임심의는 서버 유형 목록에 아직 없어 "불편 신고" 로 보내요.
-    static let reviewServerType = "불편 신고"
 
-    /// 서버 dept · title 로 받는 곳을 정해요. 제목이 "[책임심의] " 로 시작하면 책임심의
-    static func from(dept: String, title: String) -> InquiryDepartment {
-        title.hasPrefix(reviewTitleTag) ? .review : InquiryDepartment(serverValue: dept)
+    /// 서버 type · dept · title 로 받는 곳을 정해요. 유형이 책임심의이거나 예전 머리표가 있으면 책임심의
+    static func from(dept: String, type: String? = nil, title: String) -> InquiryDepartment {
+        type == reviewServerType || title.hasPrefix(reviewTitleTag) ? .review : InquiryDepartment(serverValue: dept)
     }
 
     /// 화면에 보여줄 제목 — 책임심의 머리표는 떼요.

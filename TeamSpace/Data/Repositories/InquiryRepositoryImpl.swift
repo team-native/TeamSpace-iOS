@@ -32,7 +32,7 @@ final class InquiryRepositoryImpl: InquiryRepository, @unchecked Sendable {
         let body = ServerInquiryCreateRequestDTO(
             type: draft.department == .review ? InquiryDepartment.reviewServerType : ServerInquiryCreateRequestDTO.defaultType,
             dept: draft.department.serverValue,
-            title: draft.department == .review ? InquiryDepartment.reviewTitleTag + draft.title : draft.title,
+            title: draft.title,
             body: draft.body,
             anonymous: draft.isAnonymous
         )

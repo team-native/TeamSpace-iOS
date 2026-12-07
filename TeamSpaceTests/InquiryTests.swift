@@ -107,7 +107,7 @@ final class InquiryTests: XCTestCase {
         XCTAssertEqual(detail.detail?.history.map(\.note), ["NativeOps에 전달"])
     }
 
-    func testReviewInquiryGoesToFounderWithTitleTag() async throws {
+    func testReviewInquiryUsesServerReviewType() async throws {
         XCTAssertEqual(InquiryDepartment.selectable.map(\.title), ["NativeOps", "PMO", "FA", "Leader", "Founder", "책임심의"])
         let container = makeContainer()
         let compose = container.makeInquiryComposeViewModel(context: .blank)
@@ -121,8 +121,20 @@ final class InquiryTests: XCTestCase {
         let mine = container.makeMyInquiriesViewModel()
         await mine.load()
         let item = try XCTUnwrap(mine.inquiries.first { $0.id == submitted.id })
-        XCTAssertEqual(item.department, .review, "제목 머리표로 책임심의를 알아봐요")
-        XCTAssertEqual(item.title, "프로젝트 중단 결정 검토 요청", "머리표는 떼고 보여줘요")
+        XCTAssertEqual(item.department, .review, "유형 책임심의로 알아봐요")
+        XCTAssertEqual(item.title, "프로젝트 중단 결정 검토 요청", "제목에 머리표를 붙이지 않아요")
+
+        let request = ServerInquiryCreateRequestDTO(type: InquiryDepartment.reviewServerType, dept: "Founder", title: "검토", body: "b", anonymous: true)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
+        XCTAssertEqual(sent["type"] as? String, "책임심의")
+        XCTAssertEqual(sent["title"] as? String, "검토")
+
+        let typed = #"{"id":"11","type":"책임심의","dept":"Founder","title":"검토","body":"b","anonymous":true,"status":"접수"}"#
+        let typedEntity = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(typed.utf8)).toEntity()
+        XCTAssertEqual(typedEntity.department, .review)
+        XCTAssertEqual(typedEntity.title, "검토")
+
+        // 서버 유형이 생기기 전에 "불편 신고" + 머리표로 보낸 글도 책임심의로 읽어요.
 
         let json = #"{"id":"9","type":"불편 신고","dept":"Founder","title":"[책임심의] 검토","body":"b","anonymous":true,"status":"접수","steps":["2026-12-05T10:00:00+09:00","",""]}"#
         let decoded = try JSONCoder.makeDecoder().decode(ServerInquiryDTO.self, from: Data(json.utf8)).toEntity()
