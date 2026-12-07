@@ -7,7 +7,7 @@ enum InquiryDepartment: String, UnknownCaseDecodable, Encodable, Hashable, CaseI
     case pmo = "PMO"
     case fa = "FA"
     case founder = "FOUNDER"
-    /// 책임심의 — Founder 가 받아요. 서버 유형에 아직 없어 "불편 신고" + 제목 머리표로 보내요 (웹과 같음).
+    /// 책임심의 — Founder 가 받아요. 서버 문의 유형 "책임심의" 로 보내요 (웹과 같음).
     case review = "REVIEW"
     case unknown = "UNKNOWN"
 
