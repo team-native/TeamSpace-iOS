@@ -1,13 +1,17 @@
 import SwiftUI
 
-/// 05-1 · 05-2 결재 (결재 탭 첫 화면)
+/// 05-1 · 05-2 결재 — 내 공간 · 재무에서 열어요.
 struct ApprovalListView: View {
     @State private var viewModel: ApprovalListViewModel
     private let onNavigate: (AppRoute) -> Void
+    private let showsBackButton: Bool
 
-    init(viewModel: ApprovalListViewModel, onNavigate: @escaping (AppRoute) -> Void) {
+    @Environment(\.dismiss) private var dismiss
+
+    init(viewModel: ApprovalListViewModel, onNavigate: @escaping (AppRoute) -> Void, showsBackButton: Bool = false) {
         _viewModel = State(initialValue: viewModel)
         self.onNavigate = onNavigate
+        self.showsBackButton = showsBackButton
     }
 
     var body: some View {
@@ -22,7 +26,7 @@ struct ApprovalListView: View {
                         .foregroundStyle(Color.tsInk)
                         .accessibilityAddTraits(.isHeader)
                 }
-                .padding(.top, Spacing.xxl)
+                .padding(.top, showsBackButton ? Spacing.sm : Spacing.xxl)
                 Button {
                     onNavigate(.approvalCompose)
                 } label: {
@@ -42,6 +46,14 @@ struct ApprovalListView: View {
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.bottom, Spacing.tabBarInset)
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if showsBackButton {
+                TSNavigationBar(title: "결재", onBack: { dismiss() })
+                    .padding(.horizontal, Spacing.screen)
+                    .padding(.bottom, Spacing.sm)
+                    .background(Color.tsBackground)
+            }
         }
         .background(Color.tsBackground.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

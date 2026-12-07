@@ -62,7 +62,7 @@ struct FinanceView: View {
             .buttonStyle(.plain)
             .accessibilityHint("공개 범위 자세히 보기")
             Button {
-                onSelectTab(.approval)
+                onNavigate(.approvalCompose)
             } label: {
                 HStack(spacing: Spacing.sm) {
                     Text("결재 안건 올리기")

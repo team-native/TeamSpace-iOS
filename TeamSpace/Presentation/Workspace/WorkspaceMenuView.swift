@@ -40,18 +40,12 @@ struct WorkspaceMenuView: View {
                 ReceivedApprovalCard(
                     count: viewModel.waitingApprovals.count,
                     latest: viewModel.latestWaiting,
-                    onOpenTab: { onSelectTab(.approval) },
+                    onOpenTab: { onNavigate(.approvals) },
                     onOpenItem: { onNavigate(.approvalDetail(documentId: $0.id)) }
                 )
-                WorkspaceMenuList(
-                    canAnswerInquiry: viewModel.user.can(.answerInquiry),
-                    canHandleReports: viewModel.user.can(.handleReports),
-                    canApproveSignups: viewModel.user.can(.approveSignups),
-                    canManageMembers: viewModel.user.can(.manageMembers),
-                    canManageFinancePermissions: viewModel.user.can(.manageFinancePermissions),
-                    canManageBankImports: viewModel.user.can(.manageBankImports),
-                    onNavigate: onNavigate
-                )
+                ForEach(WorkspaceMenuGroup.groups(for: viewModel.user)) { group in
+                    WorkspaceMenuList(group: group, onNavigate: onNavigate)
+                }
                 WorkspacePrivacyNote()
             }
             .padding(.horizontal, Spacing.screen)

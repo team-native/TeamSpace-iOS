@@ -23,6 +23,7 @@ enum AppRoute: Hashable {
     case financeAccess              // 04-7 재정 제한 권한
     case financeProjectAmounts      // 04-9 프로젝트별 금액 (권한 없으면 04-8)
     // 05 결재
+    case approvals                       // 05-1 · 05-2 결재 (내 공간 · 홈에서 열기)
     case approvalDetail(documentId: Int) // 05-3 내 결재 상세 · 05-4 받은 결재 검토
     case approvalCompose                 // 05-0 결재 올리기 · 종류 선택
     case projectApprovalCompose          // 08-7 프로젝트 승인 요청 (결재 올리기에서 바로 양식 열기)
