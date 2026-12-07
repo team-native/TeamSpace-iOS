@@ -43,7 +43,7 @@ struct BankImportCommitResult: Equatable, Sendable {
 
 /// 은행 계좌 연동 상태 (GET /finance/bank-accounts)
 struct BankAccountStatus: Equatable, Sendable {
-    /// 서버 `connectionStatus` — connected · provider_pending · not_configured
+    /// 서버 `connectionStatus` — connected · configured · provider_pending · not_configured
     let connectionStatus: String
     let configured: Bool
     let alias: String?
@@ -63,6 +63,7 @@ struct BankAccountStatus: Equatable, Sendable {
     var connectionText: String {
         switch connectionStatus {
         case "connected": return "연결됨"
+        case "configured": return "설정 완료"
         case "provider_pending": return "은행 연동 준비 중"
         default: return "계좌 설정 전"
         }

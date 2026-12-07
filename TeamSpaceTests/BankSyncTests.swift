@@ -28,6 +28,13 @@ final class BankSyncTests: XCTestCase {
         XCTAssertNil(viewModel.failureNotice)
     }
 
+    func testCodefConfiguredStatusText() throws {
+        let json = #"{"connected":true,"configured":true,"connectionStatus":"configured","provider":"CODEF","accountNumber":"******6911","thisMonth":{"inboundCount":0,"outboundCount":0},"consecutiveFailures":0,"recentFailures":[]}"#
+        let account = try JSONCoder.makeDecoder().decode(ServerBankAccountDTO.self, from: Data(json.utf8)).toEntity()
+        XCTAssertEqual(account.connectionText, "설정 완료", "CODEF 설정이 끝나면 계좌 설정 전으로 보이지 않아요")
+        XCTAssertTrue(account.canSync)
+    }
+
     func testSyncAddsNewRowsThenReportsNothingNew() async throws {
         let viewModel = makeContainer().makeBankImportViewModel(user: fa)
         await viewModel.load()
