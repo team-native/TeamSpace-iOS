@@ -142,7 +142,7 @@ extension FinancePoolKind {
         switch self {
         case .operation: return "지금 사용할 수 있는 운영 자금"
         case .reserve: return "다음 프로젝트를 위해 모아두는 자금"
-        case .dividend: return "기여도에 따라 배분되는 비율"
+        case .dividend: return "운영풀로 합쳤어요"
         case .unknown: return "분류되지 않은 자금"
         }
     }

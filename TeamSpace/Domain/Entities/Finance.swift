@@ -19,6 +19,24 @@ struct FinancePool: Equatable, Hashable, Sendable {
     let count: Int?
 }
 
+extension Array where Element == FinancePool {
+    /// 배당풀은 없앴어요 — 서버에 아직 남아 있으면 금액 · 비율을 운영풀에 더해 운영 · 적립 두 풀로 보여줘요.
+    func mergingDividendIntoOperation() -> [FinancePool] {
+        let dividends = filter { $0.kind == .dividend }
+        guard !dividends.isEmpty else { return self }
+        let extraAmount = dividends.reduce(0) { $0 + $1.amount }
+        let extraRatio = dividends.reduce(0) { $0 + $1.ratio }
+        var pools = filter { $0.kind != .dividend }
+        if let index = pools.firstIndex(where: { $0.kind == .operation }) {
+            let operation = pools[index]
+            pools[index] = FinancePool(kind: .operation, ratio: operation.ratio + extraRatio, amount: operation.amount + extraAmount, count: operation.count)
+        } else {
+            pools.insert(FinancePool(kind: .operation, ratio: extraRatio, amount: extraAmount, count: nil), at: 0)
+        }
+        return pools
+    }
+}
+
 /// 02-1 홈 · 재무 트래커 요약
 struct FinanceSummary: Equatable, Sendable {
     let month: Date

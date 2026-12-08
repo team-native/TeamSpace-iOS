@@ -12,7 +12,7 @@ struct MainTabView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            ForEach(MainTab.allCases) { tab in
+            ForEach(MainTab.visible(for: user)) { tab in
                 NavigationStack(path: pathBinding(for: tab)) {
                     rootView(for: tab)
                         .navigationDestination(for: AppRoute.self) { route in
@@ -31,7 +31,7 @@ struct MainTabView: View {
         }
         .overlay(alignment: .bottom) {
             if isTabBarVisible {
-                TSTabBar(items: MainTab.allCases.map(\.tabBarItem), selection: tabSelection)
+                TSTabBar(items: MainTab.visible(for: user).map(\.tabBarItem), selection: tabSelection)
                     .padding(.bottom, Spacing.xxs)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -57,7 +57,7 @@ struct MainTabView: View {
                 viewModel: container.makeHomeViewModel(),
                 user: user,
                 onNavigate: { push($0, in: .home) },
-                onSelectTab: { selectedTab = $0 },
+                onSelectTab: { if MainTab.visible(for: user).contains($0) { selectedTab = $0 } },
                 onLogout: onLogout
             )
         case .finance:
@@ -89,7 +89,7 @@ struct MainTabView: View {
         Binding(
             get: { selectedTab.rawValue },
             set: { newValue in
-                guard let tab = MainTab(rawValue: newValue) else { return }
+                guard let tab = MainTab(rawValue: newValue), MainTab.visible(for: user).contains(tab) else { return }
                 if tab == selectedTab {
                     paths[tab] = []
                 }

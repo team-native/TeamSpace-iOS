@@ -14,59 +14,66 @@ final class FinanceSettingsTests: XCTestCase {
         return DIContainer(apiClient: client, tokenStorage: tokenStorage)
     }
 
-    func testLoadShowsPools() async throws {
+    func testLoadMovesDividendIntoOperation() async throws {
         let viewModel = makeContainer().makeFinanceSettingsViewModel(user: fa)
         await viewModel.load()
-        XCTAssertEqual(viewModel.rows.map(\.pool.label), ["운영풀", "적립풀", "배당풀"])
-        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["40", "30", "30"])
-        XCTAssertEqual(viewModel.ratioText, "합계 100%")
-        XCTAssertEqual(viewModel.amountTotalText, "모든 풀 8,900,000원")
-        XCTAssertFalse(viewModel.hasChanges)
-        XCTAssertFalse(viewModel.canSave)
+        // 목업 서버는 아직 운영 40 · 적립 30 · 배당 30 — 배당풀은 운영풀로 옮겨요.
+        XCTAssertEqual(viewModel.rows.map(\.pool.label), ["운영풀", "적립풀"])
+        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["70", "30"])
+        XCTAssertEqual(viewModel.movedDividendAmount, 2_670_000)
+        XCTAssertEqual(viewModel.ratioSummaryText, "운영 70% · 적립 30%")
+        XCTAssertEqual(viewModel.amountTotalText, "모든 풀 8,900,000원", "옮겨도 합계는 같아요")
+        XCTAssertTrue(viewModel.hasChanges, "옮긴 걸 저장해야 해요")
+        XCTAssertTrue(viewModel.canSave)
     }
 
-    func testSaveUpdatesSummaryPools() async throws {
+    func testOperationRatioSetsReserveAndSaveAppliesToSummary() async throws {
         let container = makeContainer()
         let viewModel = container.makeFinanceSettingsViewModel(user: fa)
         await viewModel.load()
-        viewModel.rows[0].ratioText = "60"
-        viewModel.rows[2].ratioText = "10"
-        viewModel.rows[0].amountText = "4,000,000"
-        XCTAssertTrue(viewModel.canSave)
+        viewModel.operationRatio = 60
+        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["60", "40"], "적립은 100 - 운영")
+        viewModel.operationRatio = 130
+        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["100", "0"], "0 ~ 100 으로 맞춰요")
+        viewModel.operationRatio = 65
+        XCTAssertEqual(viewModel.ratioText, "합계 100%")
 
         await viewModel.save()
 
         XCTAssertEqual(viewModel.toastMessage, "재무 설정을 저장했어요")
+        XCTAssertNil(viewModel.movedDividendAmount)
         XCTAssertFalse(viewModel.hasChanges)
         XCTAssertEqual(viewModel.rows.first?.pool.color, "#3182f6", "웹 색은 그대로")
         let overview = container.makeFinanceViewModel(user: fa)
         await overview.load()
         let pools = try XCTUnwrap(overview.state.value?.pools)
-        XCTAssertEqual(pools.map(\.ratio), [60, 30, 10])
-        XCTAssertEqual(pools.first?.amount, 4_000_000)
+        XCTAssertEqual(pools.map(\.kind), [.operation, .reserve])
+        XCTAssertEqual(pools.map(\.ratio), [65, 35])
+        XCTAssertEqual(pools.map(\.amount), [6_230_000, 2_670_000])
+
+        let reloaded = container.makeFinanceSettingsViewModel(user: fa)
+        await reloaded.load()
+        XCTAssertNil(reloaded.movedDividendAmount, "저장한 뒤엔 배당풀이 없어요")
+        XCTAssertFalse(reloaded.hasChanges)
     }
 
-    func testRatioMustSumTo100AndResetRestores() async throws {
+    func testResetRestoresLoadedValues() async throws {
         let viewModel = makeContainer().makeFinanceSettingsViewModel(user: fa)
         await viewModel.load()
-        viewModel.rows[0].ratioText = "50"
-        XCTAssertEqual(viewModel.ratioText, "합계 110% — 100%가 되게 해 주세요")
-        XCTAssertTrue(viewModel.hasChanges)
-        XCTAssertFalse(viewModel.canSave)
-
+        viewModel.operationRatio = 50
         viewModel.rows[1].amountText = ""
         XCTAssertFalse(viewModel.canSave, "빈 금액은 저장할 수 없어요")
 
         viewModel.reset()
-        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["40", "30", "30"])
-        XCTAssertFalse(viewModel.hasChanges)
+        XCTAssertEqual(viewModel.rows.map(\.ratioText), ["70", "30"])
+        XCTAssertEqual(viewModel.rows.map(\.amountText), ["6230000", "2670000"])
     }
 
     func testEmptySettingsFallBackToServerDefaults() async throws {
         let json = #"{"pools":[],"flow":[],"notices":[]}"#
         let dto = try JSONDecoder().decode(ServerFinanceSettingsDTO.self, from: Data(json.utf8))
         XCTAssertTrue(dto.pools.isEmpty)
-        XCTAssertEqual(FinanceSettingsPool.defaults.map(\.ratio), [60, 30, 10])
+        XCTAssertEqual(FinanceSettingsPool.defaults.map(\.ratio), [70, 30], "배당풀 없이 운영 · 적립")
 
         let pool = try JSONDecoder().decode(ServerFinanceSettingsDTO.Pool.self, from: Data(#"{"id":"reserve","amount":"1,000","ratio":30}"#.utf8))
         XCTAssertEqual(pool.amount, 1_000)
