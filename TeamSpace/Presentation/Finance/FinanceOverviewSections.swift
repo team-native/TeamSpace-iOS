@@ -39,9 +39,7 @@ struct FinanceTrackerCard: View {
                 ForEach(overview.pools, id: \.self) { pool in
                     PoolLegendRow(pool: pool)
                 }
-                if let surplus = overview.surplus {
-                    SurplusRow(amount: surplus)
-                }
+                SurplusRow(amount: overview.surplus)
             }
         }
         .padding(Spacing.xl)
@@ -93,9 +91,9 @@ private struct PoolLegendRow: View {
     }
 }
 
-/// 잉여금 — 운영풀에서 쓰고 남은 돈
+/// 잉여금 — 운영풀에서 쓰고 남은 돈. 서버가 아직 계산해 주지 않으면 "계산 준비 중"
 private struct SurplusRow: View {
-    let amount: Int
+    let amount: Int?
 
     var body: some View {
         HStack(spacing: Spacing.sm) {
@@ -109,9 +107,15 @@ private struct SurplusRow: View {
                     .foregroundStyle(Color.tsInk3)
             }
             Spacer()
-            Text(TSFormat.won(amount))
-                .tsFont(.footnoteBold)
-                .foregroundStyle(amount < 0 ? Color.tsNegative : Color.tsInk2)
+            if let amount {
+                Text(TSFormat.won(amount))
+                    .tsFont(.footnoteBold)
+                    .foregroundStyle(amount < 0 ? Color.tsNegative : Color.tsInk2)
+            } else {
+                Text("계산 준비 중")
+                    .tsFont(.caption)
+                    .foregroundStyle(Color.tsInk3)
+            }
             Color.clear.frame(width: 32, height: 1)
         }
         .padding(.vertical, Spacing.sm)
