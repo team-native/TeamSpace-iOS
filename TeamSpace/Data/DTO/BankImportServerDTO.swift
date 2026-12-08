@@ -53,6 +53,7 @@ struct ServerBankImportCommitDTO: Decodable {
     let committedCount: Int
     let receiptCount: Int
     let expenseCount: Int
+    let incomeCount: Int?
 }
 
 /// GET /finance/bank-accounts

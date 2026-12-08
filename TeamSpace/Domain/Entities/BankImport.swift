@@ -28,10 +28,8 @@ struct BankImport: Equatable, Identifiable, Sendable {
     var committedAt: Date?
     var committedBy: String?
 
-    /// 입금은 연결된 수주 계약이 있어야 확인할 수 있어요. 출금은 바로 확인해요.
-    var canConfirm: Bool {
-        status.isOpen && (direction == .outbound || matchedProject?.isEmpty == false)
-    }
+    /// 확인 전 거래는 모두 확인할 수 있어요. 계약이 없는 입금은 서버가 기타 입금으로 반영해요.
+    var canConfirm: Bool { status.isOpen }
 }
 
 /// POST /finance/bank-import-commits 결과
@@ -39,6 +37,8 @@ struct BankImportCommitResult: Equatable, Sendable {
     let committedCount: Int
     let receiptCount: Int
     let expenseCount: Int
+    /// 계약 없이 들어온 입금 (서버 `finance_bank_income`)
+    var incomeCount = 0
 }
 
 /// 은행 계좌 연동 상태 (GET /finance/bank-accounts)
