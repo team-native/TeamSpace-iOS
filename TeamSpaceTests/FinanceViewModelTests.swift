@@ -27,8 +27,10 @@ final class FinanceViewModelTests: XCTestCase {
         let overview = try XCTUnwrap(viewModel.state.value)
         XCTAssertEqual(overview.collectedAmount, 7_260_000, "summary.monthlyRevenue")
         XCTAssertEqual(overview.expense.amount, 3_480_000, "summary.monthlyExpense")
-        XCTAssertEqual(overview.pools.map(\.kind), [.operation, .reserve, .dividend])
-        XCTAssertEqual(overview.pools.map(\.amount), [3_560_000, 2_670_000, 2_670_000])
+        XCTAssertEqual(overview.pools.map(\.kind), [.operation, .reserve], "배당풀은 운영풀에 합쳐요")
+        XCTAssertEqual(overview.pools.map(\.amount), [6_230_000, 2_670_000])
+        XCTAssertEqual(overview.pools.map(\.ratio), [70, 30])
+        XCTAssertNil(overview.surplus, "서버가 아직 잉여금을 안 줘요")
         XCTAssertEqual(overview.availableAmount, 3_560_000)
         XCTAssertFalse(overview.isDemo)
         XCTAssertEqual(overview.changeRate, 20, "지난달 6,050,000 → 7,260,000")
@@ -51,10 +53,21 @@ final class FinanceViewModelTests: XCTestCase {
         XCTAssertTrue(makeViewModel(roles: [.fa]).canViewDetail)
     }
 
+    func testSurplusIsReadWhenServerSendsIt() throws {
+        let json = #"{"demo":false,"summary":{"available":100,"monthlyRevenue":0,"monthlyExpense":0,"externalReceipts":0,"reserveBalance":0,"surplus":"1,250,000"},"pools":[],"flow":[]}"#
+        let dto = try JSONCoder.makeDecoder().decode(ServerFinanceSummaryDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(dto.toOverview(month: Date(), now: Date()).surplus, 1_250_000)
+    }
+
     func testPermissionEnum() {
         let member = AuthUser(id: 1, name: "구성원", roles: [.member])
         let pm = AuthUser(id: 2, name: "PM", roles: [.member, .pm])
-        XCTAssertTrue(member.can(.viewFinanceSummary))
+        XCTAssertFalse(member.can(.viewFinanceSummary), "재정은 FA · Admin 만 (웹 #141)")
+        XCTAssertFalse(AuthUser(id: 3, name: "리더", roles: [.leader]).can(.viewFinanceDetail))
+        XCTAssertTrue(AuthUser(id: 4, name: "FA", roles: [.fa]).can(.viewFinanceSummary))
+        XCTAssertTrue(AuthUser(id: 5, name: "관리자", roles: [.admin]).can(.viewFinanceDetail))
+        XCTAssertEqual(MainTab.visible(for: member), [.home, .community, .documents, .workspace])
+        XCTAssertEqual(MainTab.visible(for: AuthUser(id: 4, name: "FA", roles: [.fa])), MainTab.allCases)
         XCTAssertFalse(member.can(.approveDocument))
         XCTAssertTrue(pm.can(.manageProject))
         XCTAssertFalse(pm.can(.viewFinanceDetail))

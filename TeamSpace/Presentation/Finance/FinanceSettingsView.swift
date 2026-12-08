@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 · 배당 풀의 지금 금액과 새 수금 배분 비율
+/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 풀의 지금 금액과 들어온 돈을 나눌 비율
 struct FinanceSettingsView: View {
     @State private var viewModel: FinanceSettingsViewModel
 
@@ -47,36 +47,64 @@ struct FinanceSettingsView: View {
         case .failed(let error):
             ErrorStateView(message: error.userMessage) { Task { await viewModel.load() } }
         case .loaded:
-            InfoBanner(message: "재무 요약의 풀 금액과, 새 수금이 들어올 때 나눌 비율이에요. 비율의 합은 100%여야 해요.", style: .muted)
-            ForEach($viewModel.rows) { $row in
-                WorkspaceCard {
-                    Text(row.pool.label)
+            InfoBanner(message: "들어온 돈은 아래 비율대로 운영풀과 적립풀에 자동으로 나눠 들어가요.", style: .muted)
+            if let moved = viewModel.movedDividendAmount {
+                InfoBanner(message: "배당풀을 없애고 \(TSFormat.won(moved))을 운영풀로 옮겼어요. 저장하면 반영돼요.", icon: .infoCircle, style: .muted)
+            }
+            WorkspaceCard {
+                HStack {
+                    Text("나누는 비율")
                         .tsFont(.calloutBold)
                         .foregroundStyle(Color.tsInk)
+                    Spacer(minLength: Spacing.sm)
+                    Text(viewModel.ratioSummaryText)
+                        .tsFont(.footnoteBold)
+                        .foregroundStyle(Color.tsPrimary)
+                        .contentTransition(.numericText())
+                }
+                Slider(
+                    value: Binding(
+                        get: { Double(viewModel.operationRatio) },
+                        set: { viewModel.operationRatio = Int($0.rounded()) }
+                    ),
+                    in: 0...100,
+                    step: 5
+                )
+                .tint(Color.tsPrimary)
+                .accessibilityLabel("운영풀 비율")
+                .accessibilityValue(viewModel.ratioSummaryText)
+                HStack {
+                    Text("운영 많이")
+                    Spacer()
+                    Text("적립 많이")
+                }
+                .tsFont(.caption2)
+                .foregroundStyle(Color.tsInk3)
+            }
+            ForEach($viewModel.rows) { $row in
+                WorkspaceCard {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(row.pool.label)
+                            .tsFont(.calloutBold)
+                            .foregroundStyle(Color.tsInk)
+                        Spacer(minLength: Spacing.sm)
+                        Text("\(row.ratio ?? 0)%")
+                            .tsFont(.footnoteBold)
+                            .foregroundStyle(Color.tsInk3)
+                    }
                     if let note = row.pool.note, !note.isEmpty {
                         Text(note)
                             .tsFont(.caption)
                             .foregroundStyle(Color.tsInk3)
                     }
-                    HStack(spacing: Spacing.md) {
-                        ComposeField(label: "지금 금액 (원)") {
-                            TextField("0", text: $row.amountText)
-                                .keyboardType(.numberPad)
-                                .tsFont(.callout)
-                        }
-                        ComposeField(label: "비율 (%)") {
-                            TextField("0", text: $row.ratioText)
-                                .keyboardType(.numberPad)
-                                .tsFont(.callout)
-                        }
-                        .frame(width: 96)
+                    ComposeField(label: "지금 금액 (원)") {
+                        TextField("0", text: $row.amountText)
+                            .keyboardType(.numberPad)
+                            .tsFont(.callout)
                     }
                 }
             }
             HStack {
-                Text(viewModel.ratioText)
-                    .tsFont(.footnoteBold)
-                    .foregroundStyle(viewModel.ratioTotal == 100 ? Color.tsInk2 : Color.tsNegative)
                 Spacer(minLength: Spacing.sm)
                 Text(viewModel.amountTotalText)
                     .tsFont(.footnote)

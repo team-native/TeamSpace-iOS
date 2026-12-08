@@ -8,13 +8,15 @@ struct HomeSections: View {
     let financeAmount: Int
     let onNavigate: (AppRoute) -> Void
     let onSelectTab: (MainTab) -> Void
+    /// 재무 · 계약 카드는 FA · Admin 에게만 (웹 #141)
+    var showsFinance = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             if let latest = home.latestNotification {
                 HomeNotificationBanner(notification: latest) { onNavigate(.notificationCenter) }
             }
-            if let finance = home.finance {
+            if showsFinance, let finance = home.finance {
                 HomeFinanceCard(
                     finance: finance,
                     mode: $financeMode,
@@ -22,7 +24,7 @@ struct HomeSections: View {
                     onDetail: { onSelectTab(.finance) }
                 )
             }
-            if let contracts = home.contracts {
+            if showsFinance, let contracts = home.contracts {
                 HomeContractCard(summary: contracts, onShowAll: { onSelectTab(.finance) })
             }
             if !home.projects.isEmpty {

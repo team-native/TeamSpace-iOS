@@ -30,6 +30,11 @@ enum MainTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 재무 탭은 FA · Admin 에게만 보여요.
+    static func visible(for user: AuthUser) -> [MainTab] {
+        allCases.filter { $0 != .finance || user.can(.viewFinanceSummary) }
+    }
+
     var tabBarItem: TSTabBarItem {
         TSTabBarItem(id: rawValue, title: title, icon: icon)
     }

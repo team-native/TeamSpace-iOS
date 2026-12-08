@@ -65,7 +65,7 @@ final class FinanceChartTests: XCTestCase {
         await viewModel.load()
 
         let pools = try XCTUnwrap(viewModel.state.value)
-        XCTAssertEqual(pools.map(\.ratio), [40, 30, 30])
+        XCTAssertEqual(pools.map(\.ratio), [70, 30], "배당풀은 운영풀에 합쳐요")
         XCTAssertEqual(viewModel.totalRatio, 100)
     }
 }

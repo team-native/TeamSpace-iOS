@@ -31,13 +31,16 @@ struct FinanceTrackerCard: View {
             }
             .foregroundStyle(Color.tsInk)
             .contentTransition(.numericText())
-            Text("확정 · 예정 수금을 세 개의 풀로 자동 배분해요")
+            Text("들어온 돈을 운영 · 적립 풀에 비율대로 자동 배분해요")
                 .tsFont(.caption)
                 .foregroundStyle(Color.tsInk3)
             PoolBar(pools: overview.pools)
             VStack(spacing: 0) {
                 ForEach(overview.pools, id: \.self) { pool in
                     PoolLegendRow(pool: pool)
+                }
+                if let surplus = overview.surplus {
+                    SurplusRow(amount: surplus)
                 }
             }
         }
@@ -86,6 +89,33 @@ private struct PoolLegendRow: View {
                 .frame(width: 32, alignment: .trailing)
         }
         .padding(.vertical, Spacing.sm)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 잉여금 — 운영풀에서 쓰고 남은 돈
+private struct SurplusRow: View {
+    let amount: Int
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            Circle().strokeBorder(Color.tsPrimary, lineWidth: 1.5).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: Spacing.xxxs) {
+                Text("잉여금")
+                    .tsFont(.caption)
+                    .foregroundStyle(Color.tsInk2)
+                Text("운영풀에서 쓰고 남은 돈")
+                    .tsFont(.caption2)
+                    .foregroundStyle(Color.tsInk3)
+            }
+            Spacer()
+            Text(TSFormat.won(amount))
+                .tsFont(.footnoteBold)
+                .foregroundStyle(amount < 0 ? Color.tsNegative : Color.tsInk2)
+            Color.clear.frame(width: 32, height: 1)
+        }
+        .padding(.vertical, Spacing.sm)
+        .overlay(alignment: .top) { Divider() }
         .accessibilityElement(children: .combine)
     }
 }

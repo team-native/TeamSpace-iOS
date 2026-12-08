@@ -22,4 +22,6 @@ struct FinanceOverview: Equatable, Sendable {
     let income: FinanceFlow
     let expense: FinanceFlow
     let updatedAt: Date
+    /// 잉여금 — 운영풀에서 쓰고 남은 돈 (서버 `summary.surplus`, 아직 안 주면 nil)
+    var surplus: Int? = nil
 }

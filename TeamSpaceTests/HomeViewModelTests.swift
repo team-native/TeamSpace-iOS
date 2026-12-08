@@ -26,7 +26,7 @@ final class HomeViewModelTests: XCTestCase {
         }
         XCTAssertEqual(viewModel.unreadNotificationCount, 3)
         XCTAssertEqual(viewModel.greeting(for: "옥물결"), "옥물결 님, 오늘 확인할 일이 3건 있어요.")
-        XCTAssertEqual(home.finance?.pools.map(\.kind), [.operation, .reserve, .dividend])
+        XCTAssertEqual(home.finance?.pools.map(\.kind), [.operation, .reserve], "배당풀은 운영풀에 합쳐요")
         XCTAssertEqual(home.projects.first?.name, "MoSS", "마감이 가까운 프로젝트가 먼저 와요")
         XCTAssertEqual(home.notices.count, 5, "공지는 /notices 에서 5개")
         XCTAssertTrue(home.notices.first.map { $0.isPinned || $0.isImportant } ?? false, "고정 · 필독이 먼저")

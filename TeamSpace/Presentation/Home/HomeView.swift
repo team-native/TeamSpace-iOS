@@ -61,7 +61,8 @@ struct HomeView: View {
                 financeMode: $viewModel.financeMode,
                 financeAmount: home.finance.map { viewModel.financeAmount($0) } ?? 0,
                 onNavigate: onNavigate,
-                onSelectTab: onSelectTab
+                onSelectTab: onSelectTab,
+                showsFinance: user.can(.viewFinanceSummary)
             )
         case .empty, .forbidden:
             InfoBanner(message: "홈 정보를 볼 수 있는 권한이 없어요. 운영진에게 문의해 주세요.", icon: .infoCircle, style: .muted)

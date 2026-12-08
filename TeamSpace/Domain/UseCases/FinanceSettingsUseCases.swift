@@ -1,6 +1,6 @@
 import Foundation
 
-/// 재무 요약 설정 불러오기 — 아직 설정이 없으면 서버 기본 풀(60 · 30 · 10)을 보여줘요.
+/// 재무 요약 설정 불러오기 — 아직 설정이 없으면 운영 70 · 적립 30 을 보여줘요.
 struct FetchFinanceSettingsUseCase {
     private let financeSettingsRepository: FinanceSettingsRepository
 

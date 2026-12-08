@@ -44,7 +44,7 @@ final class ContractInfoTests: XCTestCase {
         XCTAssertEqual(after.managerName, "안율")
         XCTAssertEqual(after.memberCount, 3)
         XCTAssertEqual(after.steps.filter(\.isDone).count, 4)
-        XCTAssertEqual(after.pools.map(\.ratio), [60, 30, 10])
+        XCTAssertEqual(after.pools.map(\.ratio), [70, 30], "배당 10 은 운영에 합쳐요")
     }
 
     func testEditSendsOnlyChangedFields() async throws {

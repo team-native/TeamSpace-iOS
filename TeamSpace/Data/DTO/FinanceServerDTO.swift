@@ -20,9 +20,11 @@ struct ServerFinanceSummaryDTO: Decodable {
         let monthlyExpense: Int
         let externalReceipts: Int
         let reserveBalance: Int
+        /// 잉여금 — 운영풀에서 쓰고 남은 돈 (서버가 아직 안 주면 nil)
+        let surplus: Int?
 
         private enum CodingKeys: String, CodingKey {
-            case available, monthlyRevenue, monthlyExpense, externalReceipts, reserveBalance
+            case available, monthlyRevenue, monthlyExpense, externalReceipts, reserveBalance, surplus
         }
 
         init(from decoder: Decoder) throws {
@@ -32,6 +34,7 @@ struct ServerFinanceSummaryDTO: Decodable {
             monthlyExpense = container.money(.monthlyExpense)
             externalReceipts = container.money(.externalReceipts)
             reserveBalance = container.money(.reserveBalance)
+            surplus = container.contains(.surplus) ? container.money(.surplus) : nil
         }
     }
 
@@ -77,7 +80,8 @@ struct ServerFinanceSummaryDTO: Decodable {
             changeRate: changeRate,
             income: FinanceFlow(amount: income, note: collectedCount > 0 ? "외주 수금 \(collectedCount)건" : "외주 수금"),
             expense: FinanceFlow(amount: expense, note: "승인된 지출 · 은행 출금"),
-            updatedAt: lastSyncedAt ?? now
+            updatedAt: lastSyncedAt ?? now,
+            surplus: summary.surplus
         )
     }
 
@@ -259,6 +263,7 @@ struct ServerContractDTO: Decodable {
             let kind: FinancePoolKind = text.hasPrefix("운영") ? .operation : text.hasPrefix("적립") ? .reserve : text.hasPrefix("배당") ? .dividend : .unknown
             return FinancePool(kind: kind, ratio: ratio, amount: amount * ratio / 100, count: nil)
         }
+        .mergingDividendIntoOperation()
     }
 
     /// "iOS 2 · Design 1 · Backend 1" → 4명

@@ -59,7 +59,7 @@ final class ContractLedgerTests: XCTestCase {
         XCTAssertEqual(detail.contract.name, "BRIDGE")
         XCTAssertEqual(detail.steps.map(\.title), ["상담", "견적", "계약", "제작", "납품", "수금"], "프런트 CONTRACT_STEPS")
         XCTAssertTrue(detail.steps.allSatisfy(\.isDone))
-        XCTAssertEqual(detail.pools.map(\.amount), [2_160_000, 1_080_000, 360_000], "split 운영 60 · 적립 30 · 배당 10")
+        XCTAssertEqual(detail.pools.map(\.amount), [2_520_000, 1_080_000], "split 운영 60 · 적립 30 · 배당 10 → 배당은 운영에 합쳐요")
         XCTAssertEqual(detail.managerName, "이시우")
         XCTAssertEqual(detail.memberCount, 5)
         XCTAssertEqual(detail.documentName, "BRIDGE 계약서.pdf")

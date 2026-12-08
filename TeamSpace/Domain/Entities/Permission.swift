@@ -3,7 +3,7 @@ import Foundation
 /// 기능별로 필요한 권한 (컨벤션 22: 권한은 이 enum 하나로 관리)
 /// 최종 판단은 서버 응답(403)이 기준이고, 앱은 버튼 숨김 같은 UI 힌트로만 사용합니다.
 enum Permission: Hashable, Sendable {
-    /// 재무 요약 (수금액 · 풀 배분)
+    /// 재무 요약 (수금액 · 풀 배분) — 웹 `canFinance` 처럼 FA · Admin 만
     case viewFinanceSummary
     /// 재무 상세 (수주 상세 · 프로젝트별 금액 · 거래 내역)
     case viewFinanceDetail
@@ -44,10 +44,9 @@ extension AuthUser {
         switch permission {
         case .deleteNotices:
             return roles.contains(.admin)
-        case .viewFinanceSummary:
-            return true
-        case .viewFinanceDetail:
-            return !roles.isDisjoint(with: [.fa, .leader, .admin])
+        case .viewFinanceSummary, .viewFinanceDetail:
+            // 재정(재무 탭 · 홈 재무 카드 · 수금 · 은행)은 FA · Admin 만 (웹 #141)
+            return !roles.isDisjoint(with: [.fa, .admin])
         case .approveDocument:
             return !roles.isDisjoint(with: [.pm, .fa, .leader, .admin])
         case .manageProject:

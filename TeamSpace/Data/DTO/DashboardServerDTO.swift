@@ -126,10 +126,10 @@ extension ServerNoticeItemDTO {
 }
 
 extension ServerFinanceSummaryDTO {
-    /// 02-1 홈 재정 카드 — 보유금은 세 풀의 합이에요.
+    /// 02-1 홈 재정 카드 — 보유금은 풀의 합이에요.
     func toHomeFinance(now: Date = Date(), calendar: Calendar = .current) -> FinanceSummary {
         let overview = toOverview(month: now, now: now, calendar: calendar)
-        let pools = self.pools.map { $0.toEntity() }
+        let pools = self.pools.map { $0.toEntity() }.mergingDividendIntoOperation()
         return FinanceSummary(
             month: now,
             availableAmount: summary.available,
@@ -162,7 +162,7 @@ extension ServerFinanceSummaryDTO {
         return ContractSummary(
             totalAmount: thisYear.reduce(0) { $0 + $1.0.amount },
             yearCount: thisYear.count,
-            pools: pools.map { $0.toEntity() },
+            pools: pools.map { $0.toEntity() }.mergingDividendIntoOperation(),
             recentContracts: Array(contracts),
             recentDeposits: Array(deposits)
         )
