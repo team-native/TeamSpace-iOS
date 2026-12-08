@@ -33,7 +33,7 @@ final class BankImportTests: XCTestCase {
         XCTAssertEqual(inbound.matchText, "연결: Green Note · (주)그린랩")
         XCTAssertTrue(inbound.canConfirm)
         let unmatched = try XCTUnwrap(viewModel.items.last)
-        XCTAssertFalse(unmatched.canConfirm, "연결 계약이 없는 입금은 확인할 수 없어요")
+        XCTAssertTrue(unmatched.canConfirm, "계약 없는 입금도 확인해요 (기타 입금)")
         XCTAssertEqual(unmatched.matchText, "연결된 수주 계약 없음")
 
         viewModel.filter = .done
@@ -42,52 +42,61 @@ final class BankImportTests: XCTestCase {
         XCTAssertNotNil(committed.committedAt)
     }
 
-    func testConfirmExcludeAndCommit() async throws {
+    func testConfirmCommitsRightAway() async throws {
         let container = makeContainer()
         let viewModel = container.makeBankImportViewModel(user: admin)
         await viewModel.load()
-        let items = viewModel.items
-        await viewModel.review(items[0], .confirm)
-        await viewModel.review(items[1], .confirm)
-        await viewModel.review(items[2], .exclude)
-        XCTAssertNil(viewModel.errorMessage)
-        XCTAssertEqual(viewModel.count(.open), 0)
-        XCTAssertEqual(viewModel.count(.confirmed), 2)
-        XCTAssertEqual(viewModel.confirmedTotalText, "입금 3,000,000원 · 출금 54,000원")
-        XCTAssertEqual(viewModel.commitTitle, "확인한 2건 재정에 반영")
 
-        await viewModel.commit()
+        await viewModel.review(try XCTUnwrap(viewModel.items.first { $0.id == "105" }), .confirm)
         XCTAssertNil(viewModel.errorMessage)
-        XCTAssertEqual(viewModel.toastMessage, "2건을 재정에 반영했어요 (수금 1 · 지출 1)")
-        XCTAssertEqual(viewModel.count(.confirmed), 0)
+        XCTAssertEqual(viewModel.toastMessage, "입금 3,000,000원을 재정에 반영했어요 (수금)")
+
+        await viewModel.review(try XCTUnwrap(viewModel.items.first { $0.id == "104" }), .confirm)
+        XCTAssertEqual(viewModel.toastMessage, "출금 54,000원을 재정에 반영했어요 (지출)")
+
+        // 계약 없는 입금은 기타 입금으로 반영돼요.
+        await viewModel.review(try XCTUnwrap(viewModel.items.first { $0.id == "103" }), .confirm)
+        XCTAssertNil(viewModel.errorMessage)
+        XCTAssertEqual(viewModel.toastMessage, "입금 120,000원을 재정에 반영했어요")
+
+        XCTAssertEqual(viewModel.count(.open), 0)
+        XCTAssertEqual(viewModel.count(.confirmed), 0, "확인하면 반영 대기에 남지 않아요")
         XCTAssertEqual(viewModel.count(.done), 5)
         XCTAssertFalse(viewModel.canCommit)
     }
 
+    func testCommitResultCountsOtherIncome() async throws {
+        let repository = BankImportRepositoryImpl(client: APIClient(
+            baseURL: MockTransport.baseURL,
+            transport: MockTransport(latencyNanoseconds: 0),
+            tokenStorage: InMemoryTokenStorage()
+        ))
+        _ = try await repository.review(id: "103", confirm: true, exclude: false, matchedProject: nil)
+        let result = try await repository.commit(rowIds: ["103"])
+        XCTAssertEqual(result, BankImportCommitResult(committedCount: 1, receiptCount: 0, expenseCount: 0, incomeCount: 1))
+    }
+
     func testUnconfirmMovesBack() async throws {
-        let viewModel = makeContainer().makeBankImportViewModel(user: fa)
-        await viewModel.load()
-        let outbound = try XCTUnwrap(viewModel.items.first { $0.id == "104" })
-        await viewModel.review(outbound, .confirm)
-        XCTAssertEqual(viewModel.count(.confirmed), 1)
-        viewModel.filter = .confirmed
-        await viewModel.review(try XCTUnwrap(viewModel.items.first), .unconfirm)
-        XCTAssertEqual(viewModel.count(.confirmed), 0)
-        viewModel.filter = .open
-        XCTAssertEqual(viewModel.items.first { $0.id == "104" }?.status, .needsReview)
+        let repository = BankImportRepositoryImpl(client: APIClient(
+            baseURL: MockTransport.baseURL,
+            transport: MockTransport(latencyNanoseconds: 0),
+            tokenStorage: InMemoryTokenStorage()
+        ))
+        let useCase = ReviewBankImportUseCase(bankImportRepository: repository)
+        let rows = try await repository.fetchImports()
+        let outbound = try XCTUnwrap(rows.first { $0.id == "104" })
+        let confirmed = try await useCase.execute(outbound, action: .confirm, user: fa)
+        XCTAssertEqual(confirmed.status, .confirmed)
+        let back = try await useCase.execute(confirmed, action: .unconfirm, user: fa)
+        XCTAssertEqual(back.status, .needsReview)
     }
 
     func testRulesAndErrors() async throws {
         let viewModel = makeContainer().makeBankImportViewModel(user: fa)
         await viewModel.load()
-        let unmatched = try XCTUnwrap(viewModel.items.first { $0.id == "103" })
-        await viewModel.review(unmatched, .confirm)
-        XCTAssertEqual(viewModel.errorMessage, "연결된 수주 계약이 없는 입금이에요. 계약을 연결하거나 제외해 주세요.")
-
-        viewModel.errorMessage = nil
         viewModel.filter = .done
         let committed = try XCTUnwrap(viewModel.items.first { $0.status == .committed })
-        await viewModel.review(committed, .exclude)
+        await viewModel.review(committed, .unconfirm)
         XCTAssertEqual(viewModel.errorMessage, "이미 재정에 반영된 거래예요.")
 
         let repository = BankImportRepositoryImpl(client: APIClient(

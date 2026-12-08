@@ -30,9 +30,6 @@ final class BankImportViewModel {
     /// 계좌 연동 상태 — 못 불러와도 거래 목록은 보여줘요.
     private(set) var account: BankAccountStatus?
     private(set) var isSyncing = false
-    /// 계약 연결 시트를 연 입금
-    var linkingItem: BankImport?
-    private(set) var linkableContracts: ViewState<[String]> = .idle
 
     private let user: AuthUser
     private let fetchBankImportsUseCase: FetchBankImportsUseCase
@@ -40,7 +37,6 @@ final class BankImportViewModel {
     private let commitBankImportsUseCase: CommitBankImportsUseCase
     private let fetchBankAccountUseCase: FetchBankAccountUseCase?
     private let syncBankTransactionsUseCase: SyncBankTransactionsUseCase?
-    private let fetchLinkableContractsUseCase: FetchLinkableContractsUseCase?
 
     init(
         user: AuthUser,
@@ -48,12 +44,10 @@ final class BankImportViewModel {
         reviewBankImportUseCase: ReviewBankImportUseCase,
         commitBankImportsUseCase: CommitBankImportsUseCase,
         fetchBankAccountUseCase: FetchBankAccountUseCase? = nil,
-        syncBankTransactionsUseCase: SyncBankTransactionsUseCase? = nil,
-        fetchLinkableContractsUseCase: FetchLinkableContractsUseCase? = nil
+        syncBankTransactionsUseCase: SyncBankTransactionsUseCase? = nil
     ) {
         self.fetchBankAccountUseCase = fetchBankAccountUseCase
         self.syncBankTransactionsUseCase = syncBankTransactionsUseCase
-        self.fetchLinkableContractsUseCase = fetchLinkableContractsUseCase
         self.user = user
         self.fetchBankImportsUseCase = fetchBankImportsUseCase
         self.reviewBankImportUseCase = reviewBankImportUseCase
@@ -93,22 +87,33 @@ final class BankImportViewModel {
         }
     }
 
+    /// 확인하면 바로 재정에 반영해요 (웹과 같음). 반영이 실패하면 반영 대기에 남아 위 버튼으로 다시 넣을 수 있어요.
     func review(_ item: BankImport, _ action: ReviewBankImportUseCase.Action) async {
         guard processingId == nil else { return }
         processingId = item.id
         defer { processingId = nil }
+        let updated: BankImport
         do {
-            let updated = try await reviewBankImportUseCase.execute(item, action: action, user: user)
+            updated = try await reviewBankImportUseCase.execute(item, action: action, user: user)
             replace(updated)
-            switch action {
-            case .confirm: toastMessage = "확인했어요. 반영 대기로 옮겼어요"
-            case .unconfirm: toastMessage = "확인을 취소했어요"
-            case .exclude: toastMessage = "반영 대상에서 제외했어요"
-            case .link(let project): toastMessage = "\(project)에 연결했어요. 확인을 눌러 주세요"
-            }
         } catch {
             AppLog.record(error, context: "finance.bankImports.review")
             errorMessage = error.userMessage
+            return
+        }
+        guard action == .confirm else {
+            toastMessage = "확인을 취소했어요"
+            return
+        }
+        guard updated.status == .confirmed else { return }
+        do {
+            let result = try await commitBankImportsUseCase.execute([updated], user: user)
+            let kind = result.receiptCount > 0 ? " (수금)" : result.expenseCount > 0 ? " (지출)" : ""
+            toastMessage = "\(item.direction.rawValue) \(TSFormat.won(item.amount))을 재정에 반영했어요\(kind)"
+            await load()
+        } catch {
+            AppLog.record(error, context: "finance.bankImports.confirmCommit")
+            errorMessage = "확인은 됐지만 재정 반영에 실패했어요. 반영 대기에서 다시 눌러 주세요 (\(error.userMessage))"
         }
     }
 
@@ -162,28 +167,6 @@ final class BankImportViewModel {
             errorMessage = error.userMessage
             await loadAccount()
         }
-    }
-
-    func startLinking(_ item: BankImport) {
-        linkingItem = item
-        if linkableContracts.value == nil { Task { await loadLinkableContracts() } }
-    }
-
-    func loadLinkableContracts() async {
-        guard let fetchLinkableContractsUseCase else { return }
-        linkableContracts = .loading
-        do {
-            let names = try await fetchLinkableContractsUseCase.execute()
-            linkableContracts = names.isEmpty ? .empty : .loaded(names)
-        } catch {
-            AppLog.record(error, context: "finance.bankImports.contracts")
-            linkableContracts = .failed(error)
-        }
-    }
-
-    func link(_ item: BankImport, to project: String) async {
-        linkingItem = nil
-        await review(item, .link(project))
     }
 
     private func replace(_ item: BankImport) {

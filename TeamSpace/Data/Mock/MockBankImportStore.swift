@@ -1,7 +1,7 @@
 import Foundation
 
 /// 은행 거래 Mock — 서버 `finance.py` 처럼 확인 · 제외 · 반영 상태를 바꿔요.
-/// 입금은 연결된 수주 계약이 있어야 확인돼요. 반영하면 "이미 반영됨" 이 되고 다시 바꿀 수 없어요.
+/// 계약 없는 입금도 확인되고, 반영하면 기타 입금이 돼요. 반영하면 "이미 반영됨" 이 되고 다시 바꿀 수 없어요.
 final class MockBankImportStore: @unchecked Sendable {
     private struct Row {
         let id: String
@@ -77,8 +77,8 @@ final class MockBankImportStore: @unchecked Sendable {
                 }
                 rows[index].matchedProject = matchedProject
             }
-            guard rows[index].matchedProject != nil else { return (404, #"{"detail":"연결할 수주 계약을 찾을 수 없습니다."}"#) }
-            rows[index].status = confirm ? "확인 완료" : "자동 매칭"
+            // 서버 develop #37: 계약이 없으면 기타 입금으로 확인돼요.
+            rows[index].status = confirm ? "확인 완료" : rows[index].matchedProject == nil ? "확인 필요" : "자동 매칭"
         } else {
             if matchedProject?.isEmpty == false { return (422, #"{"detail":"출금 거래는 수주 계약에 연결할 수 없습니다."}"#) }
             rows[index].status = confirm ? "확인 완료" : "확인 필요"
@@ -135,14 +135,21 @@ final class MockBankImportStore: @unchecked Sendable {
         let committedAt = Date()
         var receipts = 0
         var expenses = 0
+        var incomes = 0
         for index in targets {
-            if rows[index].direction == "입금" { receipts += 1 } else { expenses += 1 }
+            if rows[index].direction == "출금" {
+                expenses += 1
+            } else if rows[index].matchedProject == nil {
+                incomes += 1
+            } else {
+                receipts += 1
+            }
             rows[index].status = "이미 반영됨"
             rows[index].confirmed = false
             rows[index].committedAt = committedAt
         }
         return (200, json([
-            "committedCount": targets.count, "receiptCount": receipts, "expenseCount": expenses,
+            "committedCount": targets.count, "receiptCount": receipts, "expenseCount": expenses, "incomeCount": incomes,
             "committedAt": iso(committedAt), "rowIds": targets.map { rows[$0].id }
         ]))
     }

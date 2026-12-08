@@ -29,10 +29,6 @@ struct BankImportView: View {
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
         .tsToast($viewModel.toastMessage)
-        .sheet(item: $viewModel.linkingItem) { item in
-            BankImportLinkSheet(item: item, viewModel: viewModel)
-                .presentationDetents([.medium, .large])
-        }
         .alert(viewModel.errorMessage ?? "", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
@@ -84,8 +80,7 @@ struct BankImportView: View {
                     BankImportCard(
                         item: item,
                         isProcessing: viewModel.processingId == item.id,
-                        onReview: { action in Task { await viewModel.review(item, action) } },
-                        onLink: { viewModel.startLinking(item) }
+                        onReview: { action in Task { await viewModel.review(item, action) } }
                     )
                 }
             }
@@ -93,12 +88,11 @@ struct BankImportView: View {
     }
 }
 
-/// 거래 한 줄 — 상대 · 금액 · 날짜 · 연결 계약 · 확인/제외
+/// 거래 한 줄 — 상대 · 금액 · 날짜 · 연결 계약, 확인 버튼은 금액 옆 (웹과 같음)
 private struct BankImportCard: View {
     let item: BankImport
     let isProcessing: Bool
     let onReview: (ReviewBankImportUseCase.Action) -> Void
-    let onLink: () -> Void
 
     var body: some View {
         WorkspaceCard {
@@ -114,14 +108,26 @@ private struct BankImportCard: View {
                     .tsFont(.caption2)
                     .foregroundStyle(item.status.isOpen ? Color.tsPrimary : Color.tsInk3)
             }
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center, spacing: Spacing.sm) {
                 Text(item.counterparty.isEmpty ? "상대 없음" : item.counterparty)
                     .tsFont(.calloutBold)
                     .foregroundStyle(Color.tsInk)
+                    .lineLimit(1)
                 Spacer(minLength: Spacing.sm)
                 Text(item.amountText)
                     .tsFont(.calloutBold)
                     .foregroundStyle(item.direction == .inbound ? Color.tsPositive : Color.tsInk)
+                if item.status.isOpen {
+                    Button("확인") { onReview(.confirm) }
+                        .buttonStyle(.ts(.primary, size: .small))
+                        .fixedSize()
+                        .disabled(isProcessing)
+                } else if item.status == .confirmed {
+                    Button("확인 취소") { onReview(.unconfirm) }
+                        .buttonStyle(.ts(.secondary, size: .small))
+                        .fixedSize()
+                        .disabled(isProcessing)
+                }
             }
             Text("\(TSFormat.dateTime(item.date)) · \(item.matchText)")
                 .tsFont(.caption)
@@ -130,24 +136,6 @@ private struct BankImportCard: View {
                 Text("\(TSFormat.dateTime(committedAt)) \(item.committedBy ?? "") 반영")
                     .tsFont(.caption2)
                     .foregroundStyle(Color.tsInk3)
-            }
-            if item.status.isOpen {
-                HStack(spacing: Spacing.sm) {
-                    if item.direction == .inbound {
-                        Button(item.matchedProject?.isEmpty == false ? "연결 바꾸기" : "계약 연결", action: onLink)
-                            .buttonStyle(.ts(.secondary, size: .small))
-                    }
-                    Button("제외") { onReview(.exclude) }
-                        .buttonStyle(.ts(.secondary, size: .small))
-                    Button("확인") { onReview(.confirm) }
-                        .buttonStyle(.ts(.primary, size: .small))
-                        .disabled(!item.canConfirm)
-                }
-                .disabled(isProcessing)
-            } else if item.status == .confirmed {
-                Button("확인 취소") { onReview(.unconfirm) }
-                    .buttonStyle(.ts(.secondary, size: .small))
-                    .disabled(isProcessing)
             }
         }
     }
@@ -193,57 +181,6 @@ private struct BankAccountCard: View {
             }
             .buttonStyle(.ts(.secondary, size: .small))
             .disabled(isSyncing || !account.canSync)
-        }
-    }
-}
-
-/// 입금 → 수주 계약 연결 (프로젝트 이름으로 찾아요)
-private struct BankImportLinkSheet: View {
-    let item: BankImport
-    let viewModel: BankImportViewModel
-
-    var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("\(item.counterparty.isEmpty ? "상대 없음" : item.counterparty) \(item.amountText)")
-                        .tsFont(.footnoteBold)
-                        .foregroundStyle(Color.tsInk)
-                }
-                Section("연결할 수주 계약") {
-                    switch viewModel.linkableContracts {
-                    case .idle, .loading:
-                        ProgressView()
-                    case .empty, .forbidden:
-                        Text("연결할 수주 계약이 없어요.")
-                            .tsFont(.footnote)
-                            .foregroundStyle(Color.tsInk3)
-                    case .failed(let error):
-                        Button(error.userMessage) { Task { await viewModel.loadLinkableContracts() } }
-                    case .loaded(let names):
-                        ForEach(names, id: \.self) { name in
-                            Button {
-                                Task { await viewModel.link(item, to: name) }
-                            } label: {
-                                HStack {
-                                    Text(name).foregroundStyle(Color.tsInk)
-                                    Spacer()
-                                    if item.matchedProject == name {
-                                        TSIcon.check.sized(.base).foregroundStyle(Color.tsPrimary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .navigationTitle("계약 연결")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("닫기") { viewModel.linkingItem = nil }
-                }
-            }
         }
     }
 }

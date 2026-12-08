@@ -53,7 +53,7 @@ final class BankImportRepositoryImpl: BankImportRepository, @unchecked Sendable 
             Endpoint(method: .post, path: "finance/bank-import-commits", body: ServerBankImportCommitRequestDTO(rowIds: rowIds)),
             as: ServerBankImportCommitDTO.self
         )
-        return BankImportCommitResult(committedCount: dto.committedCount, receiptCount: dto.receiptCount, expenseCount: dto.expenseCount)
+        return BankImportCommitResult(committedCount: dto.committedCount, receiptCount: dto.receiptCount, expenseCount: dto.expenseCount, incomeCount: dto.incomeCount ?? 0)
     }
 
     private func request<Response: Decodable>(_ endpoint: Endpoint, as type: Response.Type) async throws -> Response {
