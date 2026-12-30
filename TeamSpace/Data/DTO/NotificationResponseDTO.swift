@@ -46,8 +46,11 @@ struct NotificationResponseDTO: Decodable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIntOrString(forKey: .id)
         title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
-        message = (try? container.decodeIfPresent(String.self, forKey: .message))
+        let body = (try? container.decodeIfPresent(String.self, forKey: .message))
             ?? (try? container.decodeIfPresent(String.self, forKey: .meta))
+        // 서버는 본문이 없으면 제목을 그대로 넣어 보내요 — 같은 문구가 두 번 보이지 않게 비워요.
+        let trimmed = body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        message = trimmed.isEmpty || trimmed == title.trimmingCharacters(in: .whitespacesAndNewlines) ? nil : body
         let href = (try? container.decodeIfPresent(String.self, forKey: .href))
             ?? (try? container.decodeIfPresent(String.self, forKey: .deepLink))
         let action = (try? container.decodeIfPresent(Bool.self, forKey: .action)) ?? false

@@ -130,8 +130,11 @@ struct FinanceSummarySection: View {
                 Text("원")
                     .font(.system(size: 16, weight: .bold))
             }
-            Text(changeText)
-                .tsFont(.captionMedium)
+            // 지난달 수입이 없거나 변화가 없으면 비교 문구를 숨겨요.
+            if overview.changeRate != 0 {
+                Text(changeText)
+                    .tsFont(.captionMedium)
+            }
         }
         .foregroundStyle(Color.tsOnPrimary)
         .padding(Spacing.xl)

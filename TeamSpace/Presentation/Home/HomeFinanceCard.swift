@@ -91,13 +91,15 @@ struct HomeFinanceCard: View {
                 .tsFont(.caption)
                 .foregroundStyle(Color.tsInk2)
             AmountText(amount: amount)
-            HStack(spacing: Spacing.xxs) {
-                Text("지난달보다")
-                    .tsFont(.caption)
-                    .foregroundStyle(Color.tsInk3)
-                Text(TSFormat.signedPercent(finance.changeRate))
-                    .tsFont(.captionBold)
-                    .foregroundStyle(finance.changeRate >= 0 ? Color.tsPositive : Color.tsNegative)
+            if finance.changeRate != 0 {
+                HStack(spacing: Spacing.xxs) {
+                    Text("지난달보다")
+                        .tsFont(.caption)
+                        .foregroundStyle(Color.tsInk3)
+                    Text(TSFormat.signedPercent(finance.changeRate))
+                        .tsFont(.captionBold)
+                        .foregroundStyle(finance.changeRate >= 0 ? Color.tsPositive : Color.tsNegative)
+                }
             }
         }
     }
