@@ -135,7 +135,11 @@ extension ServerFinanceSummaryDTO {
             availableAmount: currentAvailable,
             holdingAmount: pools.reduce(0) { $0 + $1.amount },
             changeRate: overview.changeRate,
-            trend: monthlyFlows(calendar: calendar).sorted { $0.month < $1.month }.map(\.income),
+            // 승인된 다음 달 지출 때문에 다가올 달이 0원으로 끼면 평균이 낮아져요 — 이번 달까지만 그려요.
+            trend: monthlyFlows(calendar: calendar)
+                .filter { $0.month <= calendar.dateInterval(of: .month, for: now)?.start ?? now }
+                .sorted { $0.month < $1.month }
+                .map(\.income),
             pools: pools,
             monthIncome: summary.monthlyRevenue,
             monthExpense: summary.monthlyExpense
