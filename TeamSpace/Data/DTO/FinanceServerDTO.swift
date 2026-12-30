@@ -83,7 +83,8 @@ struct ServerFinanceSummaryDTO: Decodable {
         }()
         return FinanceOverview(
             month: month,
-            collectedAmount: income,
+            // 웹과 같이 등록된 확정 · 예정 수금 합계 (은행 입금만 있으면 0원)
+            collectedAmount: summary.externalReceipts,
             isDemo: demo,
             pools: currentPools,
             availableAmount: currentAvailable,

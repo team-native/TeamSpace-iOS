@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 04-1 이번 달 외주 수금액 + 풀 배분
+/// 04-1 외주 수금액 + 풀 배분
 struct FinanceTrackerCard: View {
     let overview: FinanceOverview
 
@@ -9,7 +9,7 @@ struct FinanceTrackerCard: View {
             HStack {
                 HStack(spacing: Spacing.xs) {
                     Circle().fill(Color.tsPrimary).frame(width: 6, height: 6)
-                    Text("이번 달 외주 수금액")
+                    Text("외주 수금액")
                         .tsFont(.caption2Bold)
                         .foregroundStyle(Color.tsInk2)
                 }
@@ -31,6 +31,9 @@ struct FinanceTrackerCard: View {
             }
             .foregroundStyle(Color.tsInk)
             .contentTransition(.numericText())
+            Text("등록된 확정 · 예정 수금 합계")
+                .tsFont(.caption2)
+                .foregroundStyle(Color.tsInk3)
             Text("들어온 돈을 운영 · 적립 풀에 비율대로 자동 배분해요")
                 .tsFont(.caption)
                 .foregroundStyle(Color.tsInk3)

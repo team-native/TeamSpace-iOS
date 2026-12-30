@@ -10,7 +10,7 @@ struct FinanceFlow: Equatable, Sendable {
 /// 04-1 재무 메인
 struct FinanceOverview: Equatable, Sendable {
     let month: Date
-    /// 이번 달 외주 수금액 (확정 + 예정)
+    /// 외주 수금액 — 등록된 확정 · 예정 수금 합계 (서버 `externalReceipts`, 웹과 같음)
     let collectedAmount: Int
     /// 서버가 아직 실제 데이터를 주지 않을 때 true ("데모 데이터" 칩)
     let isDemo: Bool
