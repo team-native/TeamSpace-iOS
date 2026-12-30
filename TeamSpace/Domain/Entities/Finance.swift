@@ -37,6 +37,12 @@ extension Array where Element == FinancePool {
     }
 }
 
+/// 하루 동안 입금 완료된 수금 합계 (02-1 홈 일별 수금)
+struct DailyIncome: Equatable, Sendable {
+    let day: Date
+    let income: Int
+}
+
 /// 02-1 홈 · 재무 트래커 요약
 struct FinanceSummary: Equatable, Sendable {
     let month: Date

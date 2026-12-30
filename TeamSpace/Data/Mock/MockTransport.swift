@@ -1040,14 +1040,14 @@ struct MockTransport: HTTPTransport {
             return try respond(request, status: result.status, json: result.json)
         case ("POST", 1):
             guard isManager else { return try respond(request, status: 403, json: #"{"detail":"FA 또는 Admin만 지급 요청을 관리할 수 있습니다."}"#) }
-            let result = payoutStore.create(body, requester: "홍길동")
+            let result = payoutStore.create(body, requester: "홍길동", files: uploadedFiles(body["files"]))
             return try respond(request, status: result.status, json: result.json)
         case ("POST", 3):
             let action = components[2]
             if action == "cancel" ? !isManager : !isFounder {
                 return try respond(request, status: 403, json: #"{"detail":"권한이 없습니다."}"#)
             }
-            let result = payoutStore.act(id: components[1], action: action, body: body, actor: isFounder ? "김대표" : "홍길동")
+            let result = payoutStore.act(id: components[1], action: action, body: body, actor: isFounder ? "김대표" : "홍길동", files: uploadedFiles(body["files"]))
             return try respond(request, status: result.status, json: result.json)
         default:
             return nil
@@ -1234,7 +1234,7 @@ struct MockTransport: HTTPTransport {
     /// 서버 `REPORT_REASONS`
     static let reportReasons: Set<String> = ["욕설·비하", "개인정보 노출", "도배·광고", "사실과 다른 내용", "기타"]
 
-    /// POST /uploads — multipart 로 온 JPG · PNG 만 받아요.
+    /// POST /uploads — multipart 로 온 파일을 저장해요.
     private func upload(_ request: URLRequest) throws -> (Data, HTTPURLResponse) {
         let contentType = request.value(forHTTPHeaderField: "Content-Type") ?? ""
         guard contentType.hasPrefix("multipart/form-data"), let body = request.httpBody, !body.isEmpty else {
@@ -1244,6 +1244,15 @@ struct MockTransport: HTTPTransport {
         let part = Self.multipartFile(body, contentType: contentType)
         uploadStore.save(id: id, filename: part.filename, data: part.data)
         return try respond(request, status: 201, json: #"{"id":"\#(id)","url":"/uploads/\#(id)","filename":"\#(part.filename)","size":\#(part.data.count)}"#)
+    }
+
+    /// 요청 본문의 업로드 id 들 → 서버 첨부 모양 `{id, url, filename, size}`
+    private func uploadedFiles(_ ids: Any?) -> [[String: Any]] {
+        ((ids as? [Any]) ?? []).compactMap { value in
+            let id = String(describing: value)
+            guard let file = uploadStore.file(id: id) else { return nil }
+            return ["id": id, "url": "/uploads/\(id)", "filename": file.filename, "size": file.data.count]
+        }
     }
 
     /// multipart 본문에서 첫 파일의 이름 · 내용만 꺼내요.

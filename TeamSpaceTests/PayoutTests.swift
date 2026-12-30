@@ -174,6 +174,60 @@ final class PayoutTests: XCTestCase {
         XCTAssertFalse(asMember.isPayoutTarget, "FA · Admin 만 보내요")
     }
 
+    func testComposeUploadsNewProofWithApprovalFiles() async throws {
+        let server = Server()
+        let container = server.container(token: MockTransport.faToken)
+        let detail = container.makeApprovalDetailViewModel(documentId: 13, user: fa)
+        await detail.load()
+        let compose = container.makePayoutComposeViewModel(approval: try XCTUnwrap(detail.detail))
+        let carried = compose.files.files.count
+        await compose.files.add(fileName: "세금계산서.pdf", data: Data("%PDF-1.4 bill".utf8))
+        XCTAssertEqual(compose.files.files.count, carried + 1)
+        XCTAssertEqual(compose.files.files.last?.name, "세금계산서.pdf")
+        XCTAssertFalse(compose.files.isUploading)
+
+        compose.bankName = "토스뱅크"
+        compose.accountNumber = "100012345"
+        compose.purpose = "단말 대여"
+        await compose.send()
+        let sent = try XCTUnwrap(compose.sent)
+        XCTAssertEqual(sent.files.map(\.name).last, "세금계산서.pdf", "올린 증빙이 지급 요청에 붙어요")
+        XCTAssertEqual(sent.files.count, carried + 1)
+    }
+
+    func testRemovedProofIsNotSent() async throws {
+        let container = Server().container(token: MockTransport.faToken)
+        let detail = container.makeApprovalDetailViewModel(documentId: 13, user: fa)
+        await detail.load()
+        let compose = container.makePayoutComposeViewModel(approval: try XCTUnwrap(detail.detail))
+        await compose.files.add(fileName: "a.png", data: MockUploadStore.samplePhoto)
+        compose.files.files.forEach(compose.files.remove)
+        XCTAssertTrue(compose.draft.fileIds.isEmpty)
+    }
+
+    func testUploadRejectsTooLargeFile() async {
+        let uploader = PayoutFileUploader(uploadFileUseCase: UploadFileUseCase(uploadRepository: UploadRepositoryImpl(
+            client: APIClient(baseURL: MockTransport.baseURL, transport: MockTransport(latencyNanoseconds: 0), tokenStorage: InMemoryTokenStorage())
+        )))
+        await uploader.add(fileName: "큰파일.pdf", data: Data(count: UploadFileUseCase.maxBytes + 1))
+        XCTAssertTrue(uploader.files.isEmpty)
+        XCTAssertEqual(uploader.errorMessage, "큰파일.pdf: 10MB 이하 파일만 올릴 수 있어요.")
+    }
+
+    func testFounderAttachesTransferReceiptWhenPaying() async throws {
+        let viewModel = Server().container(token: MockTransport.founderToken).makePayoutDetailViewModel(payoutId: "2", user: founder)
+        await viewModel.load()
+        viewModel.open(.paid)
+        await viewModel.paidFiles.add(fileName: "이체확인증.png", data: MockUploadStore.samplePhoto)
+        await viewModel.submit(.paid)
+        XCTAssertEqual(viewModel.payout?.status, .paid)
+        XCTAssertEqual(viewModel.payout?.paidFiles.map(\.name), ["이체확인증.png"])
+        XCTAssertNotNil(viewModel.payout?.paidFiles.first?.fileId)
+
+        viewModel.open(.paid)
+        XCTAssertTrue(viewModel.paidFiles.files.isEmpty, "시트를 다시 열면 새로 받아요")
+    }
+
     func testNotificationOpensPayoutDetail() {
         XCTAssertEqual(NotificationType.finance.targetRoute(deepLink: "/payouts/12"), .payoutDetail(id: "12"))
         XCTAssertEqual(NotificationType.finance.targetRoute(deepLink: "/payouts"), .payouts)

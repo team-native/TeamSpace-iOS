@@ -224,7 +224,7 @@ private struct PayoutActionSheet: View {
 
     private var canSubmit: Bool {
         switch sheet {
-        case .paid: return viewModel.paidAmount > 0
+        case .paid: return viewModel.paidAmount > 0 && !viewModel.paidFiles.isUploading
         case .hold: return !viewModel.reasonText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .cancel: return true
         }
@@ -251,6 +251,7 @@ private struct PayoutActionSheet: View {
                         TextField("예) 카드 결제 후 이체", text: $viewModel.paidNote)
                             .tsFont(.callout)
                     }
+                    PayoutFilePicker(title: "이체 확인증 (선택)", hint: "이체 화면 캡처 · PDF", uploader: viewModel.paidFiles)
                 } else {
                     ComposeField(label: sheet == .hold ? "보류 사유" : "취소 사유 (선택)") {
                         TextField(sheet == .hold ? "FA에게 전할 사유" : "취소하는 이유", text: $viewModel.reasonText)

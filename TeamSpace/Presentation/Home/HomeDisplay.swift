@@ -88,3 +88,14 @@ enum HomeFinanceMode: Hashable, CaseIterable {
         }
     }
 }
+
+/// 02-1 홈 수금 그래프 기간 — 월별(서버 요약) 또는 최근 N일 (웹 #161)
+enum HomeChartRange: Int, CaseIterable, Hashable {
+    case monthly = 0
+    case week = 7
+    case twoWeeks = 14
+    case month = 30
+
+    var title: String { self == .monthly ? "월별" : "\(rawValue)일" }
+    var heading: String { self == .monthly ? "월별 수금" : "일별 수금" }
+}

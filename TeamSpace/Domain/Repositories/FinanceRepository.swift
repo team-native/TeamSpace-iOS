@@ -6,6 +6,8 @@ protocol FinanceRepository: Sendable {
     func fetchOverview(month: Date) async throws -> FinanceOverview
     /// GET /finance/summary 의 flow — 오래된 달 → 최근 달 순
     func fetchMonthlyFlows(endingAt month: Date, count: Int) async throws -> [MonthlyFlow]
+    /// GET /finance/receipts?from&to — 최근 `days` 일의 입금 완료 수금을 날짜별로 더해요. 빈 날은 0원
+    func fetchDailyIncome(days: Int, endingAt day: Date) async throws -> [DailyIncome]
     /// GET /finance/receipts?from&to — 수금 내역을 프로젝트별로 묶어요
     func fetchProjectAmounts(year: Int) async throws -> ProjectAmountSummary
     /// GET /finance/receipts?from=YYYY-01-01&to=YYYY-12-31

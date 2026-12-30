@@ -62,7 +62,19 @@ struct HomeView: View {
                 financeAmount: home.finance.map { viewModel.financeAmount($0) } ?? 0,
                 onNavigate: onNavigate,
                 onSelectTab: onSelectTab,
-                showsFinance: user.can(.viewFinanceSummary)
+                showsFinance: user.can(.viewFinanceSummary),
+                financeChart: { finance in
+                    HomeFinanceChart(
+                        range: viewModel.chartRange,
+                        values: viewModel.chartValues(finance),
+                        averageText: viewModel.chartAverageText(finance),
+                        placeholder: viewModel.chartPlaceholder,
+                        // 일별은 수금 내역(/finance/receipts)이라 FA · Admin 만
+                        onSelectRange: user.can(.viewFinanceDetail)
+                            ? { range in Task { await viewModel.selectRange(range) } }
+                            : nil
+                    )
+                }
             )
         case .empty, .forbidden:
             InfoBanner(message: "홈 정보를 볼 수 있는 권한이 없어요. 운영진에게 문의해 주세요.", icon: .infoCircle, style: .muted)

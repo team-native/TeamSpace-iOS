@@ -28,11 +28,7 @@ struct PayoutComposeView: View {
                     style: .muted
                 )
                 fields
-                if !viewModel.attachments.isEmpty {
-                    Text("결재에 붙은 증빙 \(viewModel.attachments.count)개를 함께 보내요.")
-                        .tsFont(.caption)
-                        .foregroundStyle(Color.tsInk3)
-                }
+                PayoutFilePicker(title: "증빙 (견적서 · 영수증)", hint: "PDF · JPG · PNG, 10MB 이하", uploader: viewModel.files)
                 HStack(spacing: Spacing.sm) {
                     Button("나중에") { dismiss() }
                         .buttonStyle(.tsSecondary)
