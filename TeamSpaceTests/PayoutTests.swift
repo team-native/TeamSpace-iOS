@@ -233,4 +233,11 @@ final class PayoutTests: XCTestCase {
         XCTAssertEqual(NotificationType.finance.targetRoute(deepLink: "/payouts"), .payouts)
         XCTAssertEqual(NotificationResponseDTO.appPath("/inhouse/payouts/12"), "/payouts/12")
     }
+
+    func testNotificationDropsMessageSameAsTitle() throws {
+        let json = #"[{"id":1,"kind":"재정","title":"지급이 완료됐어요","message":"지급이 완료됐어요","href":"/inhouse/payouts/1"},{"id":2,"kind":"재정","title":"지급 요청","message":"증빙을 확인해 주세요","href":"/inhouse/payouts/2"}]"#
+        let items = try JSONDecoder().decode([NotificationResponseDTO].self, from: Data(json.utf8))
+        XCTAssertNil(items[0].message, "제목과 같은 본문은 보여주지 않아요")
+        XCTAssertEqual(items[1].message, "증빙을 확인해 주세요")
+    }
 }
