@@ -96,6 +96,11 @@ struct RuleDetail: Equatable, Sendable {
     /// 개정 화면을 채울 서버 원문 — 요약(copy) · 분류 글자(category)
     var summaryText = ""
     var categoryText = ""
+    /// 문서 종류 — 가이드처럼 규칙이 아닌 문서도 같은 상세 화면으로 열어요.
+    var documentType: LibraryCategory = .rule
+
+    /// 제N조 형식으로 보여줄 문서 (운영 규칙 · 재무)
+    var isRule: Bool { documentType == .rule || documentType == .finance }
 
     /// 09-4 "v1.2 → v1.3" 의 이전 버전
     var previousVersion: String? {

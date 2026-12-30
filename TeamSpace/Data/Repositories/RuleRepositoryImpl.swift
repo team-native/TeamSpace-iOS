@@ -39,7 +39,8 @@ final class RuleRepositoryImpl: RuleRepository, @unchecked Sendable {
             acknowledgedAt: acknowledgedAt,
             revisions: revisions,
             summaryText: doc.copy ?? "",
-            categoryText: doc.category ?? ""
+            categoryText: doc.category ?? "",
+            documentType: doc.libraryCategory
         )
     }
 

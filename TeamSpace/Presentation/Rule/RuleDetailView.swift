@@ -29,8 +29,9 @@ struct RuleDetailView: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            TSNavigationBar(title: "규칙", onBack: { dismiss() }) {
-                if canEdit, let detail = viewModel.detail {
+            TSNavigationBar(title: viewModel.detail?.isRule == false ? "문서" : "규칙", onBack: { dismiss() }) {
+                // 개정하면 종류가 RULE 로 저장돼서 운영 규칙만 고칠 수 있어요.
+                if canEdit, let detail = viewModel.detail, detail.documentType == .rule {
                     CircleIconButton(icon: .pencil, accessibilityLabel: "규칙 개정", background: .tsSurface, hasBorder: true) {
                         onNavigate(.ruleEdit(id: detail.rule.id))
                     }
@@ -79,12 +80,12 @@ struct RuleDetailView: View {
         case .failed(let error):
             ErrorStateView(message: error.userMessage, title: "내용을 불러오지 못했어요") { Task { await viewModel.load() } }
         case .loaded(let detail):
-            RuleDetailHeader(rule: detail.rule, onShowRevisions: { isShowingRevisions = true })
-            RuleArticleChips(articles: detail.articles) { number in
+            RuleDetailHeader(rule: detail.rule, documentType: detail.documentType, isRule: detail.isRule, onShowRevisions: { isShowingRevisions = true })
+            RuleArticleChips(articles: detail.articles, isRule: detail.isRule) { number in
                 withAnimation { proxy.scrollTo(number, anchor: .top) }
             }
             ForEach(detail.articles) { article in
-                RuleArticleView(article: article, onCompare: { onNavigate(.ruleComparison(id: detail.rule.id)) })
+                RuleArticleView(article: article, isRule: detail.isRule, onCompare: { onNavigate(.ruleComparison(id: detail.rule.id)) })
                     .id(article.number)
             }
         }

@@ -3,13 +3,15 @@ import SwiftUI
 /// 09-2 상단 — RULE · 최근 개정 배지, 제목, 시행일 · 개정일 · 담당 부서 · 변경 내역
 struct RuleDetailHeader: View {
     let rule: RuleSummary
+    var documentType: LibraryCategory = .rule
+    var isRule = true
     let onShowRevisions: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: Spacing.xs) {
-                StatusBadge(status: LibraryCategory.rule, size: .small)
-                if rule.isRecentlyRevised() {
+                StatusBadge(status: documentType, size: .small)
+                if isRule ? rule.isRecentlyRevised() : rule.isImportant {
                     StatusBadge(title: "최근 개정", tone: .negative, size: .small)
                 }
             }
@@ -20,9 +22,11 @@ struct RuleDetailHeader: View {
         }
         .padding(.top, Spacing.sm)
         WorkspaceCard {
-            RuleInfoRow(title: "시행일", value: TSFormat.fullDate(rule.effectiveAt))
-            RuleInfoRow(title: "최근 개정일", value: TSFormat.fullDate(rule.revisedAt))
-            RuleInfoRow(title: "담당 부서", value: rule.department)
+            if isRule {
+                RuleInfoRow(title: "시행일", value: TSFormat.fullDate(rule.effectiveAt))
+            }
+            RuleInfoRow(title: isRule ? "최근 개정일" : "최근 수정일", value: TSFormat.fullDate(rule.revisedAt))
+            RuleInfoRow(title: isRule ? "담당 부서" : "담당", value: rule.department)
             Button(action: onShowRevisions) {
                 HStack {
                     Text("변경 내역")
@@ -61,13 +65,14 @@ private struct RuleInfoRow: View {
 /// 조항 바로가기 칩 ("1. 목적")
 struct RuleArticleChips: View {
     let articles: [RuleArticle]
+    var isRule = true
     let onSelect: (Int) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Spacing.xs) {
                 ForEach(articles) { article in
-                    FilterChip(title: "\(article.number). \(article.title)", isSelected: false) { onSelect(article.number) }
+                    FilterChip(title: isRule ? "\(article.number). \(article.title)" : article.title, isSelected: false) { onSelect(article.number) }
                 }
             }
             .padding(1)
@@ -78,15 +83,18 @@ struct RuleArticleChips: View {
 /// 조항 한 개 — 제N조 · 제목 · (개정) · 본문 · 바뀐 점
 struct RuleArticleView: View {
     let article: RuleArticle
+    var isRule = true
     /// 09-4 개정 전후 비교로 이동 — 비교 내용이 있는 조항에만 보여요.
     let onCompare: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: Spacing.xs) {
-                Text("제\(article.number)조")
-                    .tsFont(.caption2Bold)
-                    .foregroundStyle(Color.tsPrimary)
+                if isRule {
+                    Text("제\(article.number)조")
+                        .tsFont(.caption2Bold)
+                        .foregroundStyle(Color.tsPrimary)
+                }
                 Text(article.title)
                     .tsFont(.footnoteBold)
                     .foregroundStyle(Color.tsInk)
