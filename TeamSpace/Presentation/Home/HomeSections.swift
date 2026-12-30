@@ -10,6 +10,7 @@ struct HomeSections: View {
     let onSelectTab: (MainTab) -> Void
     /// 재무 · 계약 카드는 FA · Admin 에게만 (웹 #141)
     var showsFinance = true
+    var financeChart: (FinanceSummary) -> HomeFinanceChart = { _ in HomeFinanceChart() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
@@ -21,6 +22,7 @@ struct HomeSections: View {
                     finance: finance,
                     mode: $financeMode,
                     amount: financeAmount,
+                    chart: financeChart(finance),
                     onDetail: { onSelectTab(.finance) }
                 )
             }

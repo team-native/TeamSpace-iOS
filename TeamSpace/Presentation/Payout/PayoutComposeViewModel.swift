@@ -20,11 +20,14 @@ final class PayoutComposeViewModel {
     private(set) var sent: PayoutRequest?
 
     let approval: ApprovalDetail
+    /// 결재에 붙은 견적서 · 영수증을 미리 넣어 두고, 더 올리거나 뺄 수 있어요.
+    let files: PayoutFileUploader
     private let managePayoutUseCase: ManagePayoutUseCase
 
-    init(approval: ApprovalDetail, managePayoutUseCase: ManagePayoutUseCase) {
+    init(approval: ApprovalDetail, managePayoutUseCase: ManagePayoutUseCase, uploadFileUseCase: UploadFileUseCase? = nil) {
         self.approval = approval
         self.managePayoutUseCase = managePayoutUseCase
+        files = PayoutFileUploader(files: approval.attachments.filter(\.canDownload), uploadFileUseCase: uploadFileUseCase)
         title = approval.item.title
         amountText = approval.item.amount.map(String.init) ?? ""
         purpose = approval.reason
@@ -34,18 +37,16 @@ final class PayoutComposeViewModel {
 
     var amount: Int { Int(amountText.filter(\.isNumber)) ?? 0 }
 
-    /// 결재에 붙은 견적서 · 영수증은 그대로 넘겨요.
-    var attachments: [FileAttachment] { approval.attachments.filter(\.canDownload) }
 
     var draft: PayoutDraft {
         PayoutDraft(
             approvalId: String(approval.item.id), title: title, amount: amount, purpose: purpose, payee: payee,
             bankName: bankName, accountHolder: accountHolder, accountNumber: accountNumber, dueDate: dueDate, memo: memo,
-            fileIds: attachments.compactMap(\.fileId)
+            fileIds: files.fileIds
         )
     }
 
-    var canSend: Bool { draft.isReady && !isSending }
+    var canSend: Bool { draft.isReady && !isSending && !files.isUploading }
 
     func send() async {
         guard canSend else { return }

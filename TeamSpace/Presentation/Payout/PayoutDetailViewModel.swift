@@ -20,6 +20,9 @@ final class PayoutDetailViewModel {
     var paidAmountText = ""
     var paidNote = ""
     var reasonText = ""
+    /// 이체 확인증 — 지급 완료 시트를 열 때마다 새로 받아요.
+    private(set) var paidFiles: PayoutFileUploader
+    private let uploadFileUseCase: UploadFileUseCase?
 
     let payoutId: String
     let user: AuthUser
@@ -33,8 +36,11 @@ final class PayoutDetailViewModel {
         user: AuthUser,
         fetchPayoutsUseCase: FetchPayoutsUseCase,
         managePayoutUseCase: ManagePayoutUseCase,
-        attachmentDownloader: AttachmentDownloadViewModel? = nil
+        attachmentDownloader: AttachmentDownloadViewModel? = nil,
+        uploadFileUseCase: UploadFileUseCase? = nil
     ) {
+        self.uploadFileUseCase = uploadFileUseCase
+        paidFiles = PayoutFileUploader(uploadFileUseCase: uploadFileUseCase)
         self.payoutId = payoutId
         self.user = user
         self.fetchPayoutsUseCase = fetchPayoutsUseCase
@@ -92,6 +98,7 @@ final class PayoutDetailViewModel {
             paidAt = Date()
             paidAmountText = String(payout.amount)
             paidNote = ""
+            paidFiles = PayoutFileUploader(uploadFileUseCase: uploadFileUseCase)
         }
         self.sheet = sheet
     }
@@ -99,7 +106,7 @@ final class PayoutDetailViewModel {
     func submit(_ sheet: Sheet) async {
         switch sheet {
         case .paid:
-            await run(.paid(PayoutPaidInput(paidAt: paidAt, paidAmount: paidAmount, note: paidNote.trimmingCharacters(in: .whitespacesAndNewlines))), done: "지급 완료로 처리했어요.")
+            await run(.paid(PayoutPaidInput(paidAt: paidAt, paidAmount: paidAmount, note: paidNote.trimmingCharacters(in: .whitespacesAndNewlines), fileIds: paidFiles.fileIds)), done: "지급 완료로 처리했어요.")
         case .hold:
             await run(.hold(reason: reasonText), done: "지급을 보류했어요.")
         case .cancel:

@@ -5,6 +5,8 @@ struct HomeFinanceCard: View {
     let finance: FinanceSummary
     @Binding var mode: HomeFinanceMode
     let amount: Int
+    /// 수금 그래프 — 기간 선택은 수금 내역을 볼 수 있는 FA · Admin 만
+    var chart: HomeFinanceChart = HomeFinanceChart()
     let onDetail: () -> Void
 
     var body: some View {
@@ -25,8 +27,7 @@ struct HomeFinanceCard: View {
                 onSelect: { mode = $0 }
             )
             amountSection
-            SparklineView(values: finance.trend)
-                .frame(height: 72)
+            chartSection
             PoolRow(pools: finance.pools)
             flowRow
             Button(action: onDetail) {
@@ -42,6 +43,46 @@ struct HomeFinanceCard: View {
             .buttonStyle(.plain)
         }
         .tsCard(padding: Spacing.lg)
+    }
+
+    private var chartSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .center) {
+                Text(chart.range.heading)
+                    .tsFont(.captionBold)
+                    .foregroundStyle(Color.tsInk2)
+                Spacer(minLength: Spacing.sm)
+                if let onSelectRange = chart.onSelectRange {
+                    HStack(spacing: Spacing.xxs) {
+                        ForEach(HomeChartRange.allCases, id: \.self) { range in
+                            let isSelected = range == chart.range
+                            Button(range.title) { onSelectRange(range) }
+                                .tsFont(isSelected ? .caption2Bold : .caption2)
+                                .foregroundStyle(isSelected ? Color.tsSurface : Color.tsInk3)
+                                .padding(.horizontal, Spacing.sm)
+                                .padding(.vertical, Spacing.xxs)
+                                .background(isSelected ? Color.tsInk : Color.tsSurface2, in: Capsule())
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        }
+                    }
+                }
+            }
+            if let average = chart.averageText {
+                Text(average)
+                    .tsFont(.caption2)
+                    .foregroundStyle(Color.tsInk3)
+            }
+            if let placeholder = chart.placeholder {
+                Text(placeholder)
+                    .tsFont(.caption)
+                    .foregroundStyle(Color.tsInk3)
+                    .frame(maxWidth: .infinity, minHeight: 72)
+            } else {
+                SparklineView(values: chart.values ?? finance.trend)
+                    .frame(height: 72)
+            }
+        }
     }
 
     private var amountSection: some View {
@@ -73,6 +114,15 @@ struct HomeFinanceCard: View {
         }
         .padding(.vertical, Spacing.xxs)
     }
+}
+
+/// 홈 수금 그래프 상태 — 값이 nil 이면 서버 월별 흐름
+struct HomeFinanceChart {
+    var range: HomeChartRange = .monthly
+    var values: [Int]?
+    var averageText: String?
+    var placeholder: String?
+    var onSelectRange: ((HomeChartRange) -> Void)?
 }
 
 /// 큰 금액 + "원" (28 Bold / 18 Bold)

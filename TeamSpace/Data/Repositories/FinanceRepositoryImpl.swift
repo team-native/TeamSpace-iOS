@@ -30,6 +30,25 @@ final class FinanceRepositoryImpl: FinanceRepository, @unchecked Sendable {
         }
     }
 
+    /// 웹 `fetchDailyIncome` 과 같이 기간 밖 · 입금 대기는 빼고 날짜별로 더해요.
+    func fetchDailyIncome(days: Int, endingAt day: Date) async throws -> [DailyIncome] {
+        let end = calendar.startOfDay(for: day)
+        let range: [Date] = (0..<max(days, 1)).compactMap { calendar.date(byAdding: .day, value: $0 - (max(days, 1) - 1), to: end) }
+        guard let first = range.first, let last = range.last else { return [] }
+        let items = try await fetchReceipts(from: dayText(first), to: dayText(last), maxPages: 10).items
+        var sums = Dictionary(uniqueKeysWithValues: range.map { (dayText($0), 0) })
+        for receipt in items where receipt.isCollected {
+            let key = String(receipt.date.prefix(10))
+            if let current = sums[key] { sums[key] = current + receipt.amount }
+        }
+        return range.map { DailyIncome(day: $0, income: sums[dayText($0)] ?? 0) }
+    }
+
+    private func dayText(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
     /// 수금 내역을 프로젝트별로 묶어요. 모두 입금 완료면 완료.
     func fetchProjectAmounts(year: Int) async throws -> ProjectAmountSummary {
         let receipts = try await fetchReceipts(year: year).items
@@ -107,15 +126,21 @@ final class FinanceRepositoryImpl: FinanceRepository, @unchecked Sendable {
 
     /// GET /finance/receipts?from=YYYY-01-01&to=YYYY-12-31 — 100건씩, 최대 5페이지. 합계는 첫 페이지 값.
     private func fetchReceipts(year: Int?) async throws -> (items: [ServerReceiptDTO], totals: ServerReceiptPageDTO.Totals?) {
+        try await fetchReceipts(
+            from: year.map { String(format: "%04d-01-01", $0) },
+            to: year.map { String(format: "%04d-12-31", $0) },
+            maxPages: 5
+        )
+    }
+
+    private func fetchReceipts(from: String?, to: String?, maxPages: Int) async throws -> (items: [ServerReceiptDTO], totals: ServerReceiptPageDTO.Totals?) {
         var items: [ServerReceiptDTO] = []
         var totals: ServerReceiptPageDTO.Totals?
         var cursor: String?
-        for _ in 0..<5 {
+        for _ in 0..<maxPages {
             var query = [URLQueryItem(name: "limit", value: "100")]
-            if let year {
-                query.append(URLQueryItem(name: "from", value: String(format: "%04d-01-01", year)))
-                query.append(URLQueryItem(name: "to", value: String(format: "%04d-12-31", year)))
-            }
+            if let from { query.append(URLQueryItem(name: "from", value: from)) }
+            if let to { query.append(URLQueryItem(name: "to", value: to)) }
             if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
             let page = try await request(Endpoint(method: .get, path: "finance/receipts", queryItems: query), as: ServerReceiptPageDTO.self)
             items += page.items

@@ -43,7 +43,7 @@ final class MockPayoutStore: @unchecked Sendable {
     }
 
     /// POST /payout-requests — 같은 결재에 취소 아닌 요청이 있으면 409
-    func create(_ body: [String: Any], requester: String, now: Date = Date()) -> (status: Int, json: String) {
+    func create(_ body: [String: Any], requester: String, files: [[String: Any]] = [], now: Date = Date()) -> (status: Int, json: String) {
         lock.lock()
         defer { lock.unlock() }
         let approvalId = String(describing: body["approvalId"] ?? "")
@@ -60,14 +60,14 @@ final class MockPayoutStore: @unchecked Sendable {
         item["status"] = "지급 대기"
         item["requestedBy"] = requester
         item["requestedAt"] = Self.iso(now)
-        item["files"] = []
+        item["files"] = files
         item["paidFiles"] = []
         items.insert(item, at: 0)
         return (201, Self.json(item))
     }
 
     /// read · paid · hold · resume · cancel
-    func act(id: String, action: String, body: [String: Any], actor: String, now: Date = Date()) -> (status: Int, json: String) {
+    func act(id: String, action: String, body: [String: Any], actor: String, files: [[String: Any]] = [], now: Date = Date()) -> (status: Int, json: String) {
         lock.lock()
         defer { lock.unlock() }
         guard let index = items.firstIndex(where: { ($0["id"] as? String) == id }) else { return (404, #"{"detail":"지급 요청을 찾을 수 없습니다."}"#) }
@@ -79,7 +79,7 @@ final class MockPayoutStore: @unchecked Sendable {
             if status == "지급 대기" { item.merge(["status": "확인함", "readBy": actor, "readAt": Self.iso(now)]) { $1 } }
         case "paid":
             guard open else { return (409, #"{"detail":"지급 대기 또는 확인함 상태에서만 지급 완료할 수 있습니다."}"#) }
-            item.merge(["status": "지급 완료", "paidBy": actor, "paidAt": body["paidAt"] ?? "", "paidAmount": body["paidAmount"] ?? 0, "paidNote": body["note"] ?? ""]) { $1 }
+            item.merge(["status": "지급 완료", "paidBy": actor, "paidAt": body["paidAt"] ?? "", "paidAmount": body["paidAmount"] ?? 0, "paidNote": body["note"] ?? "", "paidFiles": files]) { $1 }
         case "hold":
             guard open else { return (409, #"{"detail":"지급 대기 또는 확인함 상태에서만 보류할 수 있습니다."}"#) }
             item.merge(["status": "보류", "holdReason": body["reason"] ?? "", "heldAt": Self.iso(now)]) { $1 }

@@ -564,7 +564,10 @@ extension DIContainer {
     }
 
     func makeHomeViewModel() -> HomeViewModel {
-        HomeViewModel(fetchDashboardHomeUseCase: fetchDashboardHomeUseCase)
+        HomeViewModel(
+            fetchDashboardHomeUseCase: fetchDashboardHomeUseCase,
+            fetchDailyIncomeUseCase: FetchDailyIncomeUseCase(financeRepository: financeRepository)
+        )
     }
 
     func makeMemberDirectoryViewModel() -> MemberDirectoryViewModel {
@@ -647,12 +650,17 @@ extension DIContainer {
             user: user,
             fetchPayoutsUseCase: FetchPayoutsUseCase(payoutRepository: payoutRepository),
             managePayoutUseCase: ManagePayoutUseCase(payoutRepository: payoutRepository),
-            attachmentDownloader: makeAttachmentDownloadViewModel()
+            attachmentDownloader: makeAttachmentDownloadViewModel(),
+            uploadFileUseCase: UploadFileUseCase(uploadRepository: uploadRepository)
         )
     }
 
     func makePayoutComposeViewModel(approval: ApprovalDetail) -> PayoutComposeViewModel {
-        PayoutComposeViewModel(approval: approval, managePayoutUseCase: ManagePayoutUseCase(payoutRepository: payoutRepository))
+        PayoutComposeViewModel(
+            approval: approval,
+            managePayoutUseCase: ManagePayoutUseCase(payoutRepository: payoutRepository),
+            uploadFileUseCase: UploadFileUseCase(uploadRepository: uploadRepository)
+        )
     }
 
     func makeAttachmentDownloadViewModel() -> AttachmentDownloadViewModel {

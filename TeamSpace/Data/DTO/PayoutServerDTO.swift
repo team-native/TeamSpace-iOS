@@ -98,7 +98,7 @@ struct ServerPayoutPaidRequestDTO: Encodable {
     let paidAt: String
     let paidAmount: Int
     let note: String
-    let files: [String] = []
+    let files: [String]
 }
 
 /// POST hold · cancel

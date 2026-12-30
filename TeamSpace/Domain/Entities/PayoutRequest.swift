@@ -80,4 +80,6 @@ struct PayoutPaidInput: Equatable, Sendable {
     var paidAt: Date
     var paidAmount: Int
     var note: String = ""
+    /// 이체 확인증 업로드 id
+    var fileIds: [String] = []
 }

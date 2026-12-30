@@ -34,7 +34,7 @@ final class PayoutRepositoryImpl: PayoutRepository, @unchecked Sendable {
     }
 
     func markPaid(id: String, input: PayoutPaidInput) async throws -> PayoutRequest {
-        try await act(id, "paid", body: ServerPayoutPaidRequestDTO(paidAt: PayoutDay.string(input.paidAt), paidAmount: input.paidAmount, note: input.note))
+        try await act(id, "paid", body: ServerPayoutPaidRequestDTO(paidAt: PayoutDay.string(input.paidAt), paidAmount: input.paidAmount, note: input.note, files: input.fileIds))
     }
 
     func hold(id: String, reason: String) async throws -> PayoutRequest {
