@@ -23,8 +23,7 @@ struct FetchFinanceOverviewUseCase {
             changeRate: overview.changeRate,
             income: overview.income,
             expense: overview.expense,
-            updatedAt: overview.updatedAt,
-            surplus: overview.surplus
+            updatedAt: overview.updatedAt
         )
     }
 }

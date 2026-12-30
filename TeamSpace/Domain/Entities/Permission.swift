@@ -3,7 +3,7 @@ import Foundation
 /// 기능별로 필요한 권한 (컨벤션 22: 권한은 이 enum 하나로 관리)
 /// 최종 판단은 서버 응답(403)이 기준이고, 앱은 버튼 숨김 같은 UI 힌트로만 사용합니다.
 enum Permission: Hashable, Sendable {
-    /// 재무 요약 (수금액 · 풀 배분) — 웹 `canFinance` 처럼 FA · Admin 만
+    /// 재무 요약 (수금액 · 풀 배분) — 웹 #159 처럼 모두 열람
     case viewFinanceSummary
     /// 재무 상세 (수주 상세 · 프로젝트별 금액 · 거래 내역)
     case viewFinanceDetail
@@ -36,6 +36,12 @@ enum Permission: Hashable, Sendable {
     case manageReceipts
     /// 게시글 상단 고정 · 남의 댓글 지우기 (서버 `require_admin` · `is_admin_account` — Admin 만)
     case moderatePosts
+    /// 지급 요청 목록 · 상세 (서버 `PAYOUT_VIEW_ROLES` — FA · Admin · Founder)
+    case viewPayouts
+    /// 지급 요청 보내기 · 취소 (서버 `PAYOUT_MANAGER_ROLES` — FA · Admin)
+    case requestPayout
+    /// 지급 요청 확인 · 지급 완료 · 보류 · 보류 풀기 (서버 — Founder 만)
+    case handlePayout
 }
 
 extension AuthUser {
@@ -44,9 +50,17 @@ extension AuthUser {
         switch permission {
         case .deleteNotices:
             return roles.contains(.admin)
-        case .viewFinanceSummary, .viewFinanceDetail:
-            // 재정(재무 탭 · 홈 재무 카드 · 수금 · 은행)은 FA · Admin 만 (웹 #141)
+        case .viewFinanceSummary:
+            // 재무 탭 · 홈 재무 카드는 모두 본다 (웹 #159). 상세 · 관리는 FA · Admin
+            return true
+        case .viewFinanceDetail:
             return !roles.isDisjoint(with: [.fa, .admin])
+        case .viewPayouts:
+            return !roles.isDisjoint(with: [.fa, .admin, .founder])
+        case .requestPayout:
+            return !roles.isDisjoint(with: [.fa, .admin])
+        case .handlePayout:
+            return roles.contains(.founder)
         case .approveDocument:
             return !roles.isDisjoint(with: [.pm, .fa, .leader, .admin])
         case .manageProject:

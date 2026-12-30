@@ -45,6 +45,10 @@ struct AppRouteView: View {
             inquiryScreen
         case .proposals, .proposalDetail, .proposalCompose:
             proposalScreen
+        case .payouts:
+            PayoutListView(viewModel: container.makePayoutListViewModel(user: user), onNavigate: onNavigate)
+        case .payoutDetail(let id):
+            PayoutDetailView(viewModel: container.makePayoutDetailViewModel(payoutId: id, user: user), onNavigate: onNavigate)
         case .integratedSearch:
             IntegratedSearchView(viewModel: container.makeIntegratedSearchViewModel(), onNavigate: onNavigate)
         case .comingSoon(let title):
@@ -122,7 +126,11 @@ struct AppRouteView: View {
     private var documentScreen: some View {
         switch route {
         case .approvalDetail(let documentId):
-            ApprovalDetailView(viewModel: container.makeApprovalDetailViewModel(documentId: documentId), onNavigate: onNavigate)
+            ApprovalDetailView(
+                viewModel: container.makeApprovalDetailViewModel(documentId: documentId, user: user),
+                onNavigate: onNavigate,
+                makePayoutCompose: { container.makePayoutComposeViewModel(approval: $0) }
+            )
         case .approvalEdit(let documentId):
             ApprovalEditView(viewModel: container.makeApprovalDetailViewModel(documentId: documentId), container: container, onNavigate: onNavigate)
         case .librarySearch:

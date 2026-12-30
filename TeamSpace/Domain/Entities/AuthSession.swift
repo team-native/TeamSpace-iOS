@@ -12,6 +12,8 @@ enum UserRole: String, UnknownCaseDecodable, Hashable {
     case leader = "Leader"
     case fa = "FA"
     case admin = "Admin"
+    /// 자금 보관 · 지급 요청 처리 (재정권한 분리제)
+    case founder = "Founder"
     case unknown = "UNKNOWN"
 
     static let unknownCase: UserRole = .unknown

@@ -210,6 +210,7 @@ extension UserRole {
         case .leader: return "Leader"
         case .fa: return "FA"
         case .admin: return "Admin"
+        case .founder: return "Founder"
         case .unknown: return "구성원"
         }
     }

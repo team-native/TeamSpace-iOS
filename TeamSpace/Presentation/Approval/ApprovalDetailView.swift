@@ -4,12 +4,19 @@ import SwiftUI
 struct ApprovalDetailView: View {
     @State private var viewModel: ApprovalDetailViewModel
     private let onNavigate: (AppRoute) -> Void
+    /// 승인된 비용 결재의 Founder 지급 요청 양식
+    private let makePayoutCompose: ((ApprovalDetail) -> PayoutComposeViewModel)?
 
     @Environment(\.dismiss) private var dismiss
 
-    init(viewModel: ApprovalDetailViewModel, onNavigate: @escaping (AppRoute) -> Void) {
+    init(
+        viewModel: ApprovalDetailViewModel,
+        onNavigate: @escaping (AppRoute) -> Void,
+        makePayoutCompose: ((ApprovalDetail) -> PayoutComposeViewModel)? = nil
+    ) {
         _viewModel = State(initialValue: viewModel)
         self.onNavigate = onNavigate
+        self.makePayoutCompose = makePayoutCompose
     }
 
     var body: some View {
@@ -37,6 +44,18 @@ struct ApprovalDetailView: View {
             if didWithdraw { dismiss() }
         }
         .modifier(ApprovalDetailAlerts(viewModel: viewModel))
+        .confirmationDialog("Founder에게 지급 요청을 보낼까요?", isPresented: $viewModel.isPayoutPromptPresented, titleVisibility: .visible) {
+            Button("양식 작성") { viewModel.isPayoutComposePresented = true }
+            Button("나중에", role: .cancel) {}
+        } message: {
+            Text("승인한 비용을 Founder가 지급할 수 있도록 지급 요청 양식을 작성해요. 나중에 이 화면에서 보내도 돼요.")
+        }
+        .sheet(isPresented: $viewModel.isPayoutComposePresented) {
+            if let detail = viewModel.detail, let makePayoutCompose {
+                PayoutComposeView(viewModel: makePayoutCompose(detail)) { viewModel.payoutSent($0) }
+                    .presentationDragIndicator(.visible)
+            }
+        }
     }
 
     @ViewBuilder
@@ -52,6 +71,13 @@ struct ApprovalDetailView: View {
         case .failed(let error):
             ErrorStateView(message: error.userMessage, title: "내용을 불러오지 못했어요") { Task { await viewModel.load() } }
         case .loaded(let detail):
+            if viewModel.isPayoutTarget, makePayoutCompose != nil {
+                ApprovalPayoutCard(
+                    state: viewModel.payoutState,
+                    onSend: { viewModel.isPayoutComposePresented = true },
+                    onOpen: { onNavigate(.payoutDetail(id: $0)) }
+                )
+            }
             if detail.isMine {
                 MyApprovalDetailContent(detail: detail, downloader: viewModel.attachmentDownloader)
             } else {
@@ -97,10 +123,52 @@ struct ApprovalDetailView: View {
                 )
             case .completed(let decision):
                 DecisionCompletedDialog(decision: decision, requesterName: detail.item.requesterName) {
-                    viewModel.dialog = nil
-                    dismiss()
+                    // 비용 결재를 최종 승인했으면 화면에 남아서 지급 요청을 물어요.
+                    if !viewModel.finishDecisionDialog() { dismiss() }
                 }
             }
+        }
+    }
+}
+
+/// 승인된 비용 결재의 Founder 지급 요청 카드 (웹 결재 상세 aside)
+private struct ApprovalPayoutCard: View {
+    let state: ApprovalPayoutState
+    let onSend: () -> Void
+    let onOpen: (String) -> Void
+
+    var body: some View {
+        switch state {
+        case .unknown, .unavailable:
+            EmptyView()
+        case .notSent, .sent:
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                HStack {
+                    Text("Founder 지급 요청")
+                        .tsFont(.bodyBold)
+                        .foregroundStyle(Color.tsInk)
+                    Spacer(minLength: Spacing.sm)
+                    if case .sent(let payout) = state {
+                        StatusBadge(status: payout.status, size: .small)
+                    } else {
+                        StatusBadge(title: "보내기 전", tone: .warning, size: .small)
+                    }
+                }
+                if case .sent(let payout) = state {
+                    Text(payout.requesterStatusText)
+                        .tsFont(.caption)
+                        .foregroundStyle(Color.tsInk3)
+                    Button("지급 요청 보기") { onOpen(payout.id) }
+                        .buttonStyle(.tsSecondary)
+                } else {
+                    Text("승인된 비용이에요. Founder에게 지급을 요청해야 돈이 나가요.")
+                        .tsFont(.caption)
+                        .foregroundStyle(Color.tsInk3)
+                    Button("지급 요청 보내기", action: onSend)
+                        .buttonStyle(.tsPrimary)
+                }
+            }
+            .tsCard(padding: Spacing.lg)
         }
     }
 }

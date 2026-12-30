@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 풀의 지금 금액과 들어온 돈을 나눌 비율
+/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 풀의 지출 전 금액과 들어온 돈을 나눌 비율
 struct FinanceSettingsView: View {
     @State private var viewModel: FinanceSettingsViewModel
 
@@ -97,7 +97,7 @@ struct FinanceSettingsView: View {
                             .tsFont(.caption)
                             .foregroundStyle(Color.tsInk3)
                     }
-                    ComposeField(label: "지금 금액 (원)") {
+                    ComposeField(label: "지출 전 금액 (원)") {
                         TextField("0", text: $row.amountText)
                             .keyboardType(.numberPad)
                             .tsFont(.callout)

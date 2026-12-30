@@ -67,6 +67,10 @@ extension NotificationType {
     /// deepLink 에 ID 가 있으면 규칙은 09-2, 공지는 10-6, 문의 답변은 11-4 상세로 바로 가요. (Figma 02-2 → 09-2 · 10-6)
     func targetRoute(deepLink: String?) -> AppRoute {
         let last = deepLink.map { URL(fileURLWithPath: $0).lastPathComponent }
+        // 지급 요청 알림 "/inhouse/payouts/12" → 지급 요청 상세 (kind 재정)
+        if let deepLink, deepLink.contains("/payouts") {
+            return last.flatMap { $0 == "payouts" ? nil : AppRoute.payoutDetail(id: $0) } ?? .payouts
+        }
         if self == .rule, let slug = last, !["rules", "docs", "/"].contains(slug) {
             return .ruleDetail(id: slug)
         }

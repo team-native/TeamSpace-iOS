@@ -25,6 +25,7 @@ final class DIContainer {
     private let signupRequestRepository: SignupRequestRepository
     private let financePermissionRepository: FinancePermissionRepository
     private let bankImportRepository: BankImportRepository
+    private let payoutRepository: PayoutRepository
     private let uploadRepository: UploadRepository
     private let searchRepository: SearchRepository
     private let boardRecentSearchRepository: RecentSearchRepository
@@ -75,6 +76,7 @@ final class DIContainer {
         self.signupRequestRepository = SignupRequestRepositoryImpl(client: apiClient)
         self.financePermissionRepository = FinancePermissionRepositoryImpl(client: apiClient)
         self.bankImportRepository = BankImportRepositoryImpl(client: apiClient)
+        self.payoutRepository = PayoutRepositoryImpl(client: apiClient)
         self.uploadRepository = UploadRepositoryImpl(client: apiClient)
         self.searchRepository = SearchRepositoryImpl(client: apiClient)
         self.boardRecentSearchRepository = boardRecentSearchRepository
@@ -620,15 +622,37 @@ extension DIContainer {
         ApprovalListViewModel(fetchApprovalBoxUseCase: fetchApprovalBoxUseCase)
     }
 
-    func makeApprovalDetailViewModel(documentId: Int) -> ApprovalDetailViewModel {
+    func makeApprovalDetailViewModel(documentId: Int, user: AuthUser? = nil) -> ApprovalDetailViewModel {
         ApprovalDetailViewModel(
             documentId: documentId,
             fetchApprovalDetailUseCase: fetchApprovalDetailUseCase,
             decideApprovalUseCase: decideApprovalUseCase,
             addApprovalCommentUseCase: addApprovalCommentUseCase,
             withdrawApprovalUseCase: withdrawApprovalUseCase,
+            attachmentDownloader: makeAttachmentDownloadViewModel(),
+            user: user,
+            fetchPayoutsUseCase: FetchPayoutsUseCase(payoutRepository: payoutRepository)
+        )
+    }
+
+    // MARK: Founder 지급 요청
+
+    func makePayoutListViewModel(user: AuthUser) -> PayoutListViewModel {
+        PayoutListViewModel(user: user, fetchPayoutsUseCase: FetchPayoutsUseCase(payoutRepository: payoutRepository))
+    }
+
+    func makePayoutDetailViewModel(payoutId: String, user: AuthUser) -> PayoutDetailViewModel {
+        PayoutDetailViewModel(
+            payoutId: payoutId,
+            user: user,
+            fetchPayoutsUseCase: FetchPayoutsUseCase(payoutRepository: payoutRepository),
+            managePayoutUseCase: ManagePayoutUseCase(payoutRepository: payoutRepository),
             attachmentDownloader: makeAttachmentDownloadViewModel()
         )
+    }
+
+    func makePayoutComposeViewModel(approval: ApprovalDetail) -> PayoutComposeViewModel {
+        PayoutComposeViewModel(approval: approval, managePayoutUseCase: ManagePayoutUseCase(payoutRepository: payoutRepository))
     }
 
     func makeAttachmentDownloadViewModel() -> AttachmentDownloadViewModel {

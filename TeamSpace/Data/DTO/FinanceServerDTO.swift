@@ -20,7 +20,7 @@ struct ServerFinanceSummaryDTO: Decodable {
         let monthlyExpense: Int
         let externalReceipts: Int
         let reserveBalance: Int
-        /// 잉여금 — 운영풀에서 쓰고 남은 돈 (서버가 아직 안 주면 nil)
+        /// 지금 운영풀 잔액 = 재무 설정의 지출 전 운영풀 − 누적 지출(승인 비용 · 은행 출금 · 지급 완료). 서버가 안 주면 nil
         let surplus: Int?
 
         private enum CodingKeys: String, CodingKey {
@@ -52,6 +52,16 @@ struct ServerFinanceSummaryDTO: Decodable {
         receipts = (try? container.decodeIfPresent([ServerReceiptDTO].self, forKey: .receipts)) ?? []
     }
 
+    /// 웹 `toSummary` 와 같게: 서버 `surplus` 가 있으면 그게 지금 운영풀 잔액이자 쓸 수 있는 금액
+    var currentAvailable: Int { summary.surplus ?? summary.available }
+
+    /// 운영풀 금액을 지출을 뺀 잔액으로 바꾸고 배당풀은 운영풀에 합친 풀
+    var currentPools: [FinancePool] {
+        let pools = self.pools.map { $0.toEntity() }.mergingDividendIntoOperation()
+        guard let surplus = summary.surplus else { return pools }
+        return pools.map { $0.kind == .operation ? FinancePool(kind: .operation, ratio: $0.ratio, amount: surplus, count: $0.count) : $0 }
+    }
+
     /// 04-1 — 이번 달이 아니면 `flow` 의 그 달 수입 · 지출로 바꿔 보여줘요.
     func toOverview(month: Date, now: Date = Date(), calendar: Calendar = .current) -> FinanceOverview {
         // 서버가 그 달로 계산해 줬으면 summary 를, 아니면 flow 의 그 달 값을 써요.
@@ -75,13 +85,12 @@ struct ServerFinanceSummaryDTO: Decodable {
             month: month,
             collectedAmount: income,
             isDemo: demo,
-            pools: pools.map { $0.toEntity() },
-            availableAmount: summary.available,
+            pools: currentPools,
+            availableAmount: currentAvailable,
             changeRate: changeRate,
             income: FinanceFlow(amount: income, note: collectedCount > 0 ? "외주 수금 \(collectedCount)건" : "외주 수금"),
             expense: FinanceFlow(amount: expense, note: "승인된 지출 · 은행 출금"),
-            updatedAt: lastSyncedAt ?? now,
-            surplus: summary.surplus
+            updatedAt: lastSyncedAt ?? now
         )
     }
 
