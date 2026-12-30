@@ -129,6 +129,10 @@ struct WorkspaceMenuGroup: Identifiable, Equatable {
                 Row(title: "Native 연혁", route: .nativeHistory)
             ])
         ]
+        if user.can(.viewPayouts) {
+            // 웹 프로필 메뉴 "지급 요청" (FA · Admin · Founder)
+            groups[0] = WorkspaceMenuGroup(title: "내 업무", rows: groups[0].rows + [Row(title: "지급 요청", route: .payouts)])
+        }
         var admin: [Row] = []
         if user.can(.answerInquiry) { admin.append(Row(title: "문의 받은함", route: .inquiryInbox)) }
         if user.can(.handleReports) { admin.append(Row(title: "신고 관리", route: .reportList)) }

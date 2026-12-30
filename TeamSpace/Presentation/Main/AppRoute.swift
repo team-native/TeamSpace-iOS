@@ -87,6 +87,8 @@ enum AppRoute: Hashable {
     case memberAdmin                     // 멤버 관리 — 역할 · 부서 · 활성 · 조직도 연결 · 추가 · 삭제 (Admin, /admin/users)
     case bankImports                     // 은행 거래 확인 · 반영 (FA · Admin, /finance/bank-imports)
     case financePermissions              // 재정 열람 권한 관리 (Admin, /admin/finance/permissions)
+    case payouts                         // Founder 지급 요청함 (FA · Admin · Founder, /payout-requests)
+    case payoutDetail(id: String)        // 지급 요청 상세 · 처리
     case financeSettings                 // 재무 요약 설정 — 풀 금액 · 배분 비율 (FA · Admin, /admin/finance/settings)
     case inquiryReview(id: Int)          // 11-6 문의 검토 · 공식 답변 작성
     // 12 운영 제안

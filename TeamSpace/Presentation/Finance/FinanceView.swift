@@ -56,6 +56,27 @@ struct FinanceView: View {
             FinanceTrackerCard(overview: overview)
             FinanceSummarySection(overview: overview)
             FinanceMenuList(month: viewModel.selectedMonth, onSelect: { onNavigate($0) })
+            if viewModel.user.can(.viewPayouts) {
+                // 재정권한 분리제: FA 가 보내고 Founder 가 처리하는 지급 요청함 (웹 재무 화면 "지급 요청 →")
+                Button { onNavigate(.payouts) } label: {
+                    HStack(spacing: Spacing.sm) {
+                        TSIcon.wallet.sized(.base)
+                            .foregroundStyle(Color.tsPrimary)
+                        Text("지급 요청")
+                            .tsFont(.calloutBold)
+                            .foregroundStyle(Color.tsInk)
+                        Spacer(minLength: Spacing.sm)
+                        Text(viewModel.user.can(.handlePayout) ? "Founder 지급 처리" : "Founder에게 지급 요청")
+                            .tsFont(.caption)
+                            .foregroundStyle(Color.tsInk3)
+                        TSIcon.chevronRight.sized(.sm)
+                            .foregroundStyle(Color.tsInk3)
+                    }
+                    .tsCard(padding: Spacing.lg)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
             Button {
                 onNavigate(.financeAccess)
             } label: {

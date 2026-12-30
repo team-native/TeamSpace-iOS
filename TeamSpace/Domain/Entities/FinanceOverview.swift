@@ -15,13 +15,11 @@ struct FinanceOverview: Equatable, Sendable {
     /// 서버가 아직 실제 데이터를 주지 않을 때 true ("데모 데이터" 칩)
     let isDemo: Bool
     let pools: [FinancePool]
-    /// 지금 사용할 수 있는 금액 (운영풀 기준)
+    /// 지금 사용할 수 있는 금액 (운영풀 잔액: 지출 전 금액 − 누적 지출)
     let availableAmount: Int
     /// 지난달 대비 증감률 (%)
     let changeRate: Double
     let income: FinanceFlow
     let expense: FinanceFlow
     let updatedAt: Date
-    /// 잉여금 — 운영풀에서 쓰고 남은 돈 (서버 `summary.surplus`, 아직 안 주면 nil)
-    var surplus: Int? = nil
 }

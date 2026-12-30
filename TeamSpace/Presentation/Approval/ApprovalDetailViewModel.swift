@@ -9,6 +9,16 @@ enum ApprovalDialog: Equatable {
     case completed(ApprovalDecision)
 }
 
+/// 승인된 비용 결재에 걸린 Founder 지급 요청
+enum ApprovalPayoutState: Equatable {
+    /// 아직 확인 전 (카드를 그리지 않아요)
+    case unknown
+    /// 서버에 지급 요청 기능이 없거나 볼 권한이 없어요.
+    case unavailable
+    case notSent
+    case sent(PayoutRequest)
+}
+
 /// 05-3 내 결재 상세 · 05-4 받은 결재 상세 (검토)
 @Observable
 @MainActor
@@ -23,6 +33,11 @@ final class ApprovalDetailViewModel {
     var toastMessage: String?
     /// 요청 취소가 끝나면 이전 화면으로 돌아가요.
     private(set) var didWithdraw = false
+    private(set) var payoutState: ApprovalPayoutState = .unknown
+    /// 비용 결재를 최종 승인하면 "Founder에게 지급 요청을 보낼까요?" 를 물어요.
+    private(set) var asksPayoutAfterDecision = false
+    var isPayoutPromptPresented = false
+    var isPayoutComposePresented = false
 
     let documentId: Int
     private let fetchApprovalDetailUseCase: FetchApprovalDetailUseCase
@@ -31,6 +46,8 @@ final class ApprovalDetailViewModel {
     private let withdrawApprovalUseCase: WithdrawApprovalUseCase
     /// 첨부 내려받기 · 미리보기
     let attachmentDownloader: AttachmentDownloadViewModel?
+    private let user: AuthUser?
+    private let fetchPayoutsUseCase: FetchPayoutsUseCase?
 
     init(
         documentId: Int,
@@ -38,8 +55,12 @@ final class ApprovalDetailViewModel {
         decideApprovalUseCase: DecideApprovalUseCase,
         addApprovalCommentUseCase: AddApprovalCommentUseCase,
         withdrawApprovalUseCase: WithdrawApprovalUseCase,
-        attachmentDownloader: AttachmentDownloadViewModel? = nil
+        attachmentDownloader: AttachmentDownloadViewModel? = nil,
+        user: AuthUser? = nil,
+        fetchPayoutsUseCase: FetchPayoutsUseCase? = nil
     ) {
+        self.user = user
+        self.fetchPayoutsUseCase = fetchPayoutsUseCase
         self.attachmentDownloader = attachmentDownloader
         self.documentId = documentId
         self.fetchApprovalDetailUseCase = fetchApprovalDetailUseCase
@@ -58,16 +79,53 @@ final class ApprovalDetailViewModel {
         return "\(TSFormat.relative(detail.item.updatedAt)) 요청 · 결재선 \(detail.currentStep)/\(detail.approvers.count)"
     }
 
+    /// 지급 요청을 보낼 수 있는 결재 — 최종 승인된 비용 결재 + FA · Admin
+    var isPayoutTarget: Bool {
+        guard let detail, user?.can(.requestPayout) == true else { return false }
+        return detail.item.kind == .expense && detail.item.status == .approved
+    }
+
     func load() async {
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await fetchApprovalDetailUseCase.execute(documentId: documentId))
+            await loadPayout()
         } catch AppError.forbidden {
             state = .forbidden
         } catch {
             AppLog.record(error, context: "approval.detail")
             if state.value == nil { state = .failed(error) }
         }
+    }
+
+    // MARK: Founder 지급 요청
+
+    func loadPayout() async {
+        guard isPayoutTarget, let fetchPayoutsUseCase else { return }
+        do {
+            payoutState = try await fetchPayoutsUseCase.forApproval(documentId).map(ApprovalPayoutState.sent) ?? .notSent
+        } catch AppError.notFound, AppError.forbidden {
+            // 서버에 지급 요청 기능이 아직 없으면 카드를 숨겨요. (웹 `payoutsAvailable`)
+            payoutState = .unavailable
+        } catch {
+            AppLog.record(error, context: "approval.payout")
+            if payoutState == .unknown { payoutState = .unavailable }
+        }
+    }
+
+    /// 처리 완료 알림을 닫을 때 — 지급 요청을 물어야 하면 true (화면을 닫지 않아요)
+    func finishDecisionDialog() -> Bool {
+        dialog = nil
+        guard asksPayoutAfterDecision, payoutState == .notSent else { return false }
+        asksPayoutAfterDecision = false
+        isPayoutPromptPresented = true
+        return true
+    }
+
+    func payoutSent(_ payout: PayoutRequest) {
+        payoutState = .sent(payout)
+        isPayoutComposePresented = false
+        toastMessage = "Founder에게 지급 요청을 보냈어요."
     }
 
     // MARK: 05-9 승인 · 05-8 반려
@@ -85,11 +143,13 @@ final class ApprovalDetailViewModel {
         isProcessing = true
         defer { isProcessing = false }
         do {
-            _ = try await decideApprovalUseCase.execute(documentId: documentId, decision: decision, comment: comment)
+            let result = try await decideApprovalUseCase.execute(documentId: documentId, decision: decision, comment: comment)
             commentDraft = ""
             rejectReason = ""
-            dialog = .completed(decision)
             await load()
+            // 비용 결재의 마지막 승인이면 Founder 에게 지급 요청을 보낼지 물어요.
+            asksPayoutAfterDecision = decision == .approve && result.status == .approved && isPayoutTarget && payoutState == .notSent
+            dialog = .completed(decision)
         } catch {
             dialog = nil
             AppLog.record(error, context: "approval.decide")

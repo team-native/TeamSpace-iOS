@@ -30,8 +30,7 @@ final class FinanceViewModelTests: XCTestCase {
         XCTAssertEqual(overview.pools.map(\.kind), [.operation, .reserve], "배당풀은 운영풀에 합쳐요")
         XCTAssertEqual(overview.pools.map(\.amount), [6_230_000, 2_670_000])
         XCTAssertEqual(overview.pools.map(\.ratio), [70, 30])
-        XCTAssertNil(overview.surplus, "서버가 아직 잉여금을 안 줘요")
-        XCTAssertEqual(overview.availableAmount, 3_560_000)
+        XCTAssertEqual(overview.availableAmount, 3_560_000, "surplus 가 없으면 summary.available")
         XCTAssertFalse(overview.isDemo)
         XCTAssertEqual(overview.changeRate, 20, "지난달 6,050,000 → 7,260,000")
     }
@@ -53,20 +52,37 @@ final class FinanceViewModelTests: XCTestCase {
         XCTAssertTrue(makeViewModel(roles: [.fa]).canViewDetail)
     }
 
-    func testSurplusIsReadWhenServerSendsIt() throws {
-        let json = #"{"demo":false,"summary":{"available":100,"monthlyRevenue":0,"monthlyExpense":0,"externalReceipts":0,"reserveBalance":0,"surplus":"1,250,000"},"pools":[],"flow":[]}"#
+    func testSurplusBecomesOperationPoolBalance() throws {
+        let json = #"""
+        {"demo":false,"summary":{"available":3000000,"monthlyRevenue":0,"monthlyExpense":0,"externalReceipts":0,"reserveBalance":900000,"surplus":"1,250,000"},
+         "pools":[{"id":"operation","amount":3000000,"ratio":60},{"id":"reserve","amount":900000,"ratio":30},{"id":"dividend","amount":200000,"ratio":10}],"flow":[]}
+        """#
         let dto = try JSONCoder.makeDecoder().decode(ServerFinanceSummaryDTO.self, from: Data(json.utf8))
-        XCTAssertEqual(dto.toOverview(month: Date(), now: Date()).surplus, 1_250_000)
+        let overview = dto.toOverview(month: Date(), now: Date())
+        XCTAssertEqual(overview.availableAmount, 1_250_000, "웹처럼 지출을 뺀 운영풀 잔액")
+        XCTAssertEqual(overview.pools.map(\.amount), [1_250_000, 900_000], "운영풀은 surplus, 배당풀은 합친 뒤 덮어써요")
+        XCTAssertEqual(overview.pools.map(\.ratio), [70, 30])
+        let home = dto.toHomeFinance()
+        XCTAssertEqual(home.availableAmount, 1_250_000, "홈 재정 카드도 같은 금액")
+        XCTAssertEqual(home.holdingAmount, 2_150_000)
     }
 
     func testPermissionEnum() {
         let member = AuthUser(id: 1, name: "구성원", roles: [.member])
         let pm = AuthUser(id: 2, name: "PM", roles: [.member, .pm])
-        XCTAssertFalse(member.can(.viewFinanceSummary), "재정은 FA · Admin 만 (웹 #141)")
+        XCTAssertTrue(member.can(.viewFinanceSummary), "재무 열람은 모두 (웹 #159)")
+        XCTAssertFalse(member.can(.viewFinanceDetail))
         XCTAssertFalse(AuthUser(id: 3, name: "리더", roles: [.leader]).can(.viewFinanceDetail))
         XCTAssertTrue(AuthUser(id: 4, name: "FA", roles: [.fa]).can(.viewFinanceSummary))
         XCTAssertTrue(AuthUser(id: 5, name: "관리자", roles: [.admin]).can(.viewFinanceDetail))
-        XCTAssertEqual(MainTab.visible(for: member), [.home, .community, .documents, .workspace])
+        XCTAssertEqual(MainTab.visible(for: member), MainTab.allCases, "재무 탭도 모두에게 보여요")
+        let founder = AuthUser(id: 6, name: "Founder", roles: [.founder])
+        XCTAssertTrue(founder.can(.viewPayouts))
+        XCTAssertTrue(founder.can(.handlePayout))
+        XCTAssertFalse(founder.can(.requestPayout))
+        XCTAssertTrue(AuthUser(id: 4, name: "FA", roles: [.fa]).can(.requestPayout))
+        XCTAssertFalse(AuthUser(id: 4, name: "FA", roles: [.fa]).can(.handlePayout))
+        XCTAssertFalse(member.can(.viewPayouts))
         XCTAssertEqual(MainTab.visible(for: AuthUser(id: 4, name: "FA", roles: [.fa])), MainTab.allCases)
         XCTAssertFalse(member.can(.approveDocument))
         XCTAssertTrue(pm.can(.manageProject))

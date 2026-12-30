@@ -34,6 +34,8 @@ struct MockTransport: HTTPTransport {
     static let faToken = "mock-fa-token"
     /// `admin` 으로 시작하는 이메일로 로그인하면 받는 토큰 — `/users/me` 가 Admin 역할을 내려줘요.
     static let adminToken = "mock-admin-token"
+    /// founder 로 시작하는 이메일 → Founder (지급 요청 처리)
+    static let founderToken = "mock-founder-token"
     /// 만료된 액세스 토큰 — 이 토큰으로 부르면 401, `/auth/refresh` 로 갱신하면 돼요.
     static let expiredAccessToken = "mock-expired-access-token"
     /// 만료된 리프레시 토큰 — `/auth/refresh` 가 401
@@ -56,6 +58,7 @@ struct MockTransport: HTTPTransport {
     private let signupStore = MockSignupRequestStore()
     private let financePermissionStore = MockFinancePermissionStore()
     let bankImportStore = MockBankImportStore()
+    let payoutStore = MockPayoutStore()
     private let receiptStore = MockReceiptStore()
     private let contractStore = MockContractStore()
     private let uploadStore = MockUploadStore()
@@ -73,6 +76,9 @@ struct MockTransport: HTTPTransport {
             return response
         }
         if let response = try bankImportRoute(request) {
+            return response
+        }
+        if let response = try payoutRoute(request) {
             return response
         }
         if let response = try financeRoute(request, path: path) {
@@ -134,6 +140,11 @@ struct MockTransport: HTTPTransport {
         let email = dto.email.lowercased()
         let isFA = email.hasPrefix("fa")
         let isAdmin = email.hasPrefix("admin")
+        if email.hasPrefix("founder") {
+            return try respond(request, status: 200, json: """
+            {"accessToken":"\(Self.founderToken)","refreshToken":"mock-founder-refresh-token","user":{"id":"1","name":"김대표","roles":["Founder"]}}
+            """)
+        }
         let token = isFA ? Self.faToken : (isAdmin ? Self.adminToken : "mock-access-token")
         let refreshToken = isFA ? "mock-fa-refresh-token" : (isAdmin ? "mock-admin-refresh-token" : "mock-refresh-token")
         let roles = isFA ? #"["FA"]"# : (isAdmin ? #"["Admin"]"# : #"["Member"]"#)
@@ -154,7 +165,8 @@ struct MockTransport: HTTPTransport {
         }
         let isFA = dto.refreshToken.contains("fa")
         let isAdmin = dto.refreshToken.contains("admin")
-        let token = isFA ? Self.faToken : (isAdmin ? Self.adminToken : "mock-access-token")
+        let isFounder = dto.refreshToken.contains("founder")
+        let token = isFounder ? Self.founderToken : isFA ? Self.faToken : (isAdmin ? Self.adminToken : "mock-access-token")
         return try respond(request, status: 200, json: """
         {"accessToken":"\(token)","refreshToken":"\(dto.refreshToken)"}
         """)
@@ -1008,6 +1020,40 @@ struct MockTransport: HTTPTransport {
     }
 
     /// 은행 거래 — /finance/bank-imports · /finance/bank-import-commits (서버 develop `finance.py` 형식)
+    /// /payout-requests — 목록 · 상세 FA · Admin · Founder, 보내기 · 취소 FA · Admin, 처리 Founder
+    private func payoutRoute(_ request: URLRequest) throws -> (Data, HTTPURLResponse)? {
+        guard let url = request.url else { return nil }
+        let components = Array(url.pathComponents.drop(while: { $0 != "payout-requests" }))
+        guard components.first == "payout-requests" else { return nil }
+        let authorization = request.value(forHTTPHeaderField: "Authorization") ?? ""
+        let isFounder = authorization.contains(Self.founderToken)
+        let isManager = authorization.contains(Self.faToken) || authorization.contains(Self.adminToken)
+        guard isFounder || isManager else {
+            return try respond(request, status: 403, json: #"{"detail":"지급 요청을 조회할 권한이 없습니다."}"#)
+        }
+        let body = request.httpBody.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        switch (request.httpMethod ?? "", components.count) {
+        case ("GET", 1):
+            return try respond(request, status: 200, json: payoutStore.listJSON(approvalId: Self.query(of: request)["approvalId"]))
+        case ("GET", 2):
+            let result = payoutStore.detail(id: components[1])
+            return try respond(request, status: result.status, json: result.json)
+        case ("POST", 1):
+            guard isManager else { return try respond(request, status: 403, json: #"{"detail":"FA 또는 Admin만 지급 요청을 관리할 수 있습니다."}"#) }
+            let result = payoutStore.create(body, requester: "홍길동")
+            return try respond(request, status: result.status, json: result.json)
+        case ("POST", 3):
+            let action = components[2]
+            if action == "cancel" ? !isManager : !isFounder {
+                return try respond(request, status: 403, json: #"{"detail":"권한이 없습니다."}"#)
+            }
+            let result = payoutStore.act(id: components[1], action: action, body: body, actor: isFounder ? "김대표" : "홍길동")
+            return try respond(request, status: result.status, json: result.json)
+        default:
+            return nil
+        }
+    }
+
     private func bankImportRoute(_ request: URLRequest) throws -> (Data, HTTPURLResponse)? {
         guard let url = request.url else { return nil }
         let components = Array(url.pathComponents.drop(while: { $0 != "finance" }))
@@ -1160,9 +1206,10 @@ struct MockTransport: HTTPTransport {
         let isFA = authorization.contains(Self.faToken)
         let isAdmin = authorization.contains(Self.adminToken)
         let department = isFA ? "FA" : "NativeOps"
-        let roles = isFA ? #"["FA"]"# : (isAdmin ? #"["Admin"]"# : #"["Member","PM"]"#)
+        let isFounder = authorization.contains(Self.founderToken)
+        let roles = isFounder ? #"["Founder"]"# : isFA ? #"["FA"]"# : (isAdmin ? #"["Admin"]"# : #"["Member","PM"]"#)
         return try respond(request, status: 200, json: """
-        {"id":1,"name":"홍길동","email":"s00000@gsm.hs.kr","department":"\(department)","roles":\(roles)}
+        {"id":1,"name":"\(isFounder ? "김대표" : "홍길동")","email":"s00000@gsm.hs.kr","department":"\(department)","roles":\(roles)}
         """)
     }
 

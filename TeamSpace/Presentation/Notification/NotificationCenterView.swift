@@ -68,9 +68,19 @@ struct NotificationCenterView: View {
         case .loaded:
             NotificationSectionList(
                 sections: viewModel.sections(),
-                onOpen: { notification in Task { await viewModel.markAsRead(notification) } },
+                onOpen: { notification in
+                    Task { await viewModel.markAsRead(notification) }
+                    // 지급 요청 알림(재정)은 눌러서 바로 지급 요청 상세로
+                    if notification.deepLink?.contains("/payouts") == true {
+                        onNavigate(notification.type.targetRoute(deepLink: notification.deepLink))
+                    }
+                },
                 onReview: { notification in
                     Task { await viewModel.markAsRead(notification) }
+                    if notification.deepLink?.contains("/payouts") == true {
+                        onNavigate(notification.type.targetRoute(deepLink: notification.deepLink))
+                        return
+                    }
                     // deepLink "/approvals/12" → 05-4 받은 결재 검토
                     if let id = notification.deepLink.flatMap({ Int(URL(fileURLWithPath: $0).lastPathComponent) }) {
                         onNavigate(.approvalDetail(documentId: id))

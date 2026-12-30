@@ -17,7 +17,7 @@ struct ManagedMember: Equatable, Identifiable, Sendable {
     var isLinked: Bool
 
     /// 관리자가 고를 수 있는 역할 — 한 명에 하나. FA 는 재정 권한 화면에서 따로 줘요.
-    static let assignableRoles: [UserRole] = [.member, .pm, .leader, .admin]
+    static let assignableRoles: [UserRole] = [.member, .pm, .leader, .founder, .admin]
 
     /// 지금 역할 — FA 만 있으면 FA, 아무것도 없으면 구성원
     var primaryRole: UserRole {

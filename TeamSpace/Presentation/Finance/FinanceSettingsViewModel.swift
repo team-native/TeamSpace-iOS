@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 풀의 지금 금액과 들어온 돈을 나눌 비율
+/// 재무 요약 설정 [FA · Admin] — 운영 · 적립 풀의 지출 전 금액과 들어온 돈을 나눌 비율
 /// 비율은 운영만 고르고 적립은 나머지(100 - 운영)예요. 배당풀이 남아 있으면 운영풀로 옮겨 저장해요.
 @Observable
 @MainActor

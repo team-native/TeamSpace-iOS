@@ -39,7 +39,6 @@ struct FinanceTrackerCard: View {
                 ForEach(overview.pools, id: \.self) { pool in
                     PoolLegendRow(pool: pool)
                 }
-                SurplusRow(amount: overview.surplus)
             }
         }
         .padding(Spacing.xl)
@@ -87,39 +86,6 @@ private struct PoolLegendRow: View {
                 .frame(width: 32, alignment: .trailing)
         }
         .padding(.vertical, Spacing.sm)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// 잉여금 — 운영풀에서 쓰고 남은 돈. 서버가 아직 계산해 주지 않으면 "계산 준비 중"
-private struct SurplusRow: View {
-    let amount: Int?
-
-    var body: some View {
-        HStack(spacing: Spacing.sm) {
-            Circle().strokeBorder(Color.tsPrimary, lineWidth: 1.5).frame(width: 8, height: 8)
-            VStack(alignment: .leading, spacing: Spacing.xxxs) {
-                Text("잉여금")
-                    .tsFont(.caption)
-                    .foregroundStyle(Color.tsInk2)
-                Text("운영풀에서 쓰고 남은 돈")
-                    .tsFont(.caption2)
-                    .foregroundStyle(Color.tsInk3)
-            }
-            Spacer()
-            if let amount {
-                Text(TSFormat.won(amount))
-                    .tsFont(.footnoteBold)
-                    .foregroundStyle(amount < 0 ? Color.tsNegative : Color.tsInk2)
-            } else {
-                Text("계산 준비 중")
-                    .tsFont(.caption)
-                    .foregroundStyle(Color.tsInk3)
-            }
-            Color.clear.frame(width: 32, height: 1)
-        }
-        .padding(.vertical, Spacing.sm)
-        .overlay(alignment: .top) { Divider() }
         .accessibilityElement(children: .combine)
     }
 }
