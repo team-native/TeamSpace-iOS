@@ -1097,6 +1097,8 @@ struct MockTransport: HTTPTransport {
         switch (components[1], components.count) {
         case ("receipts", 2):
             return try respond(request, status: 200, json: MockFinanceFixture.receipts(query: Self.query(of: request), store: receiptStore))
+        case ("daily-income", 2):
+            return try respond(request, status: 200, json: MockFinanceFixture.dailyIncome(query: Self.query(of: request), store: receiptStore))
         case ("contracts", 3):
             guard let json = contractStore.detailJSON(project: components[2]) else {
                 return try respond(request, status: 404, json: #"{"detail":"계약 정보를 찾을 수 없습니다."}"#)
