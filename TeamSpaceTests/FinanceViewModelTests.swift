@@ -68,6 +68,25 @@ final class FinanceViewModelTests: XCTestCase {
         XCTAssertEqual(home.holdingAmount, 2_150_000)
     }
 
+    func testHomeTrendSkipsUpcomingMonths() throws {
+        let json = #"""
+        {"demo":false,"summary":{"available":0,"monthlyRevenue":3000000,"monthlyExpense":0,"externalReceipts":0},
+         "pools":[],"flow":[{"month":"2026-11","income":1000000,"expense":0},{"month":"2026-12","income":3000000,"expense":0},{"month":"2027-01","income":0,"expense":600000}]}
+        """#
+        let dto = try JSONCoder.makeDecoder().decode(ServerFinanceSummaryDTO.self, from: Data(json.utf8))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Seoul")!
+        let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 30)))
+        let home = dto.toHomeFinance(now: now, calendar: calendar)
+        XCTAssertEqual(home.trend, [1_000_000, 3_000_000], "다가올 1월은 홈 그래프에서 빼요")
+    }
+
+    func testSparklineDrawsSingleMonth() {
+        let points = SparklineView.points([3_388_301], in: CGSize(width: 300, height: 80))
+        XCTAssertEqual(points, [CGPoint(x: 0, y: 40), CGPoint(x: 300, y: 40)], "한 달만 있어도 선이 보여요")
+        XCTAssertTrue(SparklineView.points([], in: CGSize(width: 300, height: 80)).isEmpty)
+    }
+
     func testPermissionEnum() {
         let member = AuthUser(id: 1, name: "구성원", roles: [.member])
         let pm = AuthUser(id: 2, name: "PM", roles: [.member, .pm])

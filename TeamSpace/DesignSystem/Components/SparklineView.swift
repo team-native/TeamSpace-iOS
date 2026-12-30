@@ -44,8 +44,13 @@ struct SparklineView: View {
 
     /// 최솟값은 아래 · 최댓값은 위 (위아래 여백 8pt)
     static func points(_ values: [Int], in size: CGSize) -> [CGPoint] {
-        guard values.count > 1, let minValue = values.min(), let maxValue = values.max() else { return [] }
         let inset: CGFloat = 8
+        // 한 달치만 있으면 그 값을 가운데 높이의 평평한 선으로 그려요.
+        if values.count == 1 {
+            let y = size.height / 2
+            return [CGPoint(x: 0, y: y), CGPoint(x: size.width, y: y)]
+        }
+        guard values.count > 1, let minValue = values.min(), let maxValue = values.max() else { return [] }
         let range = CGFloat(max(maxValue - minValue, 1))
         let stepX = size.width / CGFloat(values.count - 1)
         return values.enumerated().map { index, value in
