@@ -98,6 +98,8 @@ struct RuleDetail: Equatable, Sendable {
     var categoryText = ""
     /// 문서 종류 — 가이드처럼 규칙이 아닌 문서도 같은 상세 화면으로 열어요.
     var documentType: LibraryCategory = .rule
+    /// 원본 파일 (엑셀 · PDF 등)
+    var file: FileAttachment? = nil
 
     /// 제N조 형식으로 보여줄 문서 (운영 규칙 · 재무)
     var isRule: Bool { documentType == .rule || documentType == .finance }

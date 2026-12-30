@@ -38,12 +38,13 @@ struct ApproverLineSection: View {
 
 /// 첨부 — 내려받을 수 있는 파일은 눌러서 미리보기로 열어요.
 struct AttachmentSection: View {
+    var title = "첨부"
     let attachments: [FileAttachment]
     var downloader: AttachmentDownloadViewModel?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("첨부")
+            Text(title)
                 .tsFont(.bodyBold)
                 .foregroundStyle(Color.tsInk)
             VStack(spacing: Spacing.md) {

@@ -64,12 +64,12 @@ final class TemplateDownloadTests: XCTestCase {
         let numeric = try decode("""
         {"slug":"t","type":"TEMPLATE","title":"양식","fileId":5,"filename":"양식.docx"}
         """)
-        XCTAssertEqual(numeric.templateFile?.fileId, "5")
-        XCTAssertEqual(numeric.templateFile?.name, "양식.docx")
+        XCTAssertEqual(numeric.originalFile?.fileId, "5")
+        XCTAssertEqual(numeric.originalFile?.name, "양식.docx")
 
         let none = try decode("""
         {"slug":"t","type":"TEMPLATE","title":"양식"}
         """)
-        XCTAssertNil(none.templateFile)
+        XCTAssertNil(none.originalFile)
     }
 }

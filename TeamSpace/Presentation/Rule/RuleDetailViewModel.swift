@@ -7,13 +7,25 @@ import Observation
 final class RuleDetailViewModel {
     private(set) var state: ViewState<RuleDetail> = .idle
     private(set) var isAcknowledging = false
+    private(set) var isUploadingFile = false
+    let attachmentDownloader: AttachmentDownloadViewModel?
     var errorMessage: String?
 
     private let ruleId: String
     private let fetchRuleDetailUseCase: FetchRuleDetailUseCase
     private let acknowledgeRuleUseCase: AcknowledgeRuleUseCase
 
-    init(ruleId: String, fetchRuleDetailUseCase: FetchRuleDetailUseCase, acknowledgeRuleUseCase: AcknowledgeRuleUseCase) {
+    private let attachDocumentFileUseCase: AttachDocumentFileUseCase?
+
+    init(
+        ruleId: String,
+        fetchRuleDetailUseCase: FetchRuleDetailUseCase,
+        acknowledgeRuleUseCase: AcknowledgeRuleUseCase,
+        attachDocumentFileUseCase: AttachDocumentFileUseCase? = nil,
+        attachmentDownloader: AttachmentDownloadViewModel? = nil
+    ) {
+        self.attachDocumentFileUseCase = attachDocumentFileUseCase
+        self.attachmentDownloader = attachmentDownloader
         self.ruleId = ruleId
         self.fetchRuleDetailUseCase = fetchRuleDetailUseCase
         self.acknowledgeRuleUseCase = acknowledgeRuleUseCase
@@ -38,6 +50,31 @@ final class RuleDetailViewModel {
         } catch {
             AppLog.record(error, context: "rule.detail.load")
             if state.value == nil { state = .failed(error) }
+        }
+    }
+
+    /// 파일 앱에서 고른 파일을 올려 문서에 붙이고 다시 불러와요.
+    func attachFile(url: URL) async {
+        let isScoped = url.startAccessingSecurityScopedResource()
+        let data = try? Data(contentsOf: url)
+        if isScoped { url.stopAccessingSecurityScopedResource() }
+        guard let data else {
+            errorMessage = "파일을 읽지 못했어요."
+            return
+        }
+        await attachFile(name: url.lastPathComponent, data: data)
+    }
+
+    func attachFile(name: String, data: Data) async {
+        guard let attachDocumentFileUseCase, !isUploadingFile else { return }
+        isUploadingFile = true
+        defer { isUploadingFile = false }
+        do {
+            try await attachDocumentFileUseCase.execute(documentId: ruleId, fileName: name, data: data)
+            await load()
+        } catch {
+            AppLog.record(error, context: "document.file.attach")
+            errorMessage = error.userMessage
         }
     }
 

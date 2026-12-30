@@ -58,6 +58,7 @@ final class MockDocStore: @unchecked Sendable {
     private let lock = NSLock()
     private let now: Date
     private var readCount: [String: Int] = [:]
+    private var attachedFiles: [String: ServerDocFileRequestDTO] = [:]
     /// POST /admin/docs 로 바뀐 문서 · 본문 · 변경 내역
     private var docs: [Doc] = MockDocStore.docs
     private var savedSections: [String: [[String: Any]]] = [:]
@@ -109,6 +110,22 @@ final class MockDocStore: @unchecked Sendable {
         return json(["slug": request.slug, "id": docs.count])
     }
 
+    /// POST /admin/docs — 원본 파일만 붙이는 개정. 서버처럼 본문은 그대로 두고 시행일은 보낸 값으로 바꿔요.
+    func attachFile(_ request: ServerDocFileRequestDTO, who: String) -> String {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let index = docs.firstIndex(where: { $0.slug == request.slug }) else { return json(["slug": request.slug]) }
+        let history = savedHistory[request.slug] ?? historyItems(docs[index])
+        docs[index].version = Self.nextVersion(docs[index].version)
+        docs[index].daysAgo = 0
+        docs[index].revised = true
+        docs[index].owner = who
+        docs[index].effectiveText = request.effective
+        attachedFiles[request.slug] = request
+        savedHistory[request.slug] = [["ver": docs[index].version, "date": day(0), "who": who, "note": request.note]] + history
+        return json(["slug": request.slug, "version": docs[index].version, "revisionId": history.count + 1])
+    }
+
     /// 서버 `_next_version` — "v1.3" → "v1.4"
     static func nextVersion(_ version: String) -> String {
         let parts = version.dropFirst().split(separator: ".")
@@ -146,7 +163,13 @@ final class MockDocStore: @unchecked Sendable {
         } else {
             lock.lock()
             let saved = savedSections[slug]
+            let file = attachedFiles[slug]
             lock.unlock()
+            if let file {
+                body["fileId"] = file.fileId
+                body["fileName"] = file.fileName
+                body["fileSize"] = file.fileSize
+            }
             body["sections"] = saved ?? sections(doc)
         }
         return json(body)
