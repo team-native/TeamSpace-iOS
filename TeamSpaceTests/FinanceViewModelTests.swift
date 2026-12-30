@@ -81,6 +81,12 @@ final class FinanceViewModelTests: XCTestCase {
         XCTAssertEqual(home.trend, [1_000_000, 3_000_000], "다가올 1월은 홈 그래프에서 빼요")
     }
 
+    func testSparklineDrawsSingleMonth() {
+        let points = SparklineView.points([3_388_301], in: CGSize(width: 300, height: 80))
+        XCTAssertEqual(points, [CGPoint(x: 0, y: 40), CGPoint(x: 300, y: 40)], "한 달만 있어도 선이 보여요")
+        XCTAssertTrue(SparklineView.points([], in: CGSize(width: 300, height: 80)).isEmpty)
+    }
+
     func testPermissionEnum() {
         let member = AuthUser(id: 1, name: "구성원", roles: [.member])
         let pm = AuthUser(id: 2, name: "PM", roles: [.member, .pm])
