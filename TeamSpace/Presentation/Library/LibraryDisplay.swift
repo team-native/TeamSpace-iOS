@@ -57,12 +57,11 @@ enum LibraryFilter: String, CaseIterable, Identifiable, Hashable {
 }
 
 extension LibraryDocument {
-    /// 템플릿은 06-3, 규칙은 09-2로 이동하고 나머지는 준비 중 화면으로 이동합니다.
+    /// 템플릿은 06-3, 나머지 문서는 웹처럼 모두 문서 상세(09-2)로 이동합니다.
     var route: AppRoute {
         switch category {
         case .template: return .templateDetail(id: id)
-        case .rule: return .ruleDetail(id: id)
-        default: return .comingSoon(title: title)
+        case .rule, .finance, .guide, .unknown: return .ruleDetail(id: id)
         }
     }
 }

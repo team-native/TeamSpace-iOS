@@ -47,6 +47,34 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(LibraryCategory.unknown.badgeTitle, "DOC")
     }
 
+    func testEveryDocumentTypeOpens() {
+        for category in [LibraryCategory.rule, .finance, .guide, .unknown] {
+            let document = LibraryDocument(id: "doc", category: category, title: "t", summary: "", excerpt: nil, updatedAt: Date())
+            XCTAssertEqual(document.route, .ruleDetail(id: "doc"), "\(category) 도 준비 중이 아니라 상세로 열려요")
+        }
+    }
+
+    func testGuideDetailKeepsDocumentType() async throws {
+        let viewModel = makeContainer().makeRuleDetailViewModel(ruleId: "outsourcing-guide")
+        await viewModel.load()
+        let detail = try XCTUnwrap(viewModel.detail)
+        XCTAssertEqual(detail.documentType, .guide)
+        XCTAssertFalse(detail.isRule)
+        XCTAssertFalse(detail.articles.isEmpty)
+    }
+
+    func testGuideBodyFallbacksMatchWeb() throws {
+        func articles(_ fields: String) throws -> [RuleArticle] {
+            let json = Data(#"{"slug":"b","type":"GUIDE","title":"예산안","copy":"요약",\#(fields)}"#.utf8)
+            return try JSONCoder.makeDecoder().decode(ServerDocDTO.self, from: json).articles()
+        }
+        XCTAssertEqual(try articles(#""sections":[],"body":"첫 줄\n둘째 줄""#).map(\.body), ["첫 줄\n둘째 줄"])
+        XCTAssertEqual(try articles(#""content":"내용""#).map(\.body), ["내용"])
+        XCTAssertEqual(try articles(#""sections":[]"#).map(\.body), ["요약"])
+        XCTAssertEqual(try articles(#""sections":["문장",{"title":"운영비","body":"본문"}]"#).map(\.body), ["문장", "본문"])
+        XCTAssertEqual(try articles(#""sections":[{"title":"제2조 예산","lines":["a"]}]"#).map(\.title), ["제2조 예산"])
+    }
+
     func testRevisionBannerText() {
         var components = DateComponents()
         components.year = 2026

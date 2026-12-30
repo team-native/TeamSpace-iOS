@@ -22,7 +22,7 @@ struct ServerDocDTO: Decodable {
     let fileSize: Int?
 
     private enum CodingKeys: String, CodingKey {
-        case slug, category, type, title, copy, date, version, effective, owner, revised, sections, fields
+        case slug, category, type, title, copy, date, version, effective, owner, revised, sections, fields, body, content
         case fileId, downloadUrl, fileName, filename, fileSize, size
     }
 
@@ -38,7 +38,16 @@ struct ServerDocDTO: Decodable {
         effective = try? container.decodeIfPresent(String.self, forKey: .effective)
         owner = try? container.decodeIfPresent(String.self, forKey: .owner)
         revised = (try? container.decodeIfPresent(Bool.self, forKey: .revised)) ?? false
-        sections = (try? container.decodeIfPresent([ServerDocSectionDTO].self, forKey: .sections)) ?? []
+        let decoded = (try? container.decodeIfPresent([ServerDocSectionDTO].self, forKey: .sections)) ?? []
+        if decoded.isEmpty {
+            // 웹과 같이 단락이 없으면 body · content · 요약 순서로 본문을 채워요.
+            let text = [CodingKeys.body, .content, .copy].lazy
+                .compactMap { (try? container.decodeIfPresent(String.self, forKey: $0)) ?? nil }
+                .first { !$0.isEmpty }
+            sections = text.map { [ServerDocSectionDTO(title: "본문", text: $0)] } ?? []
+        } else {
+            sections = decoded
+        }
         fields = ((try? container.decodeIfPresent([ServerTemplateFieldDTO].self, forKey: .fields)) ?? []).compactMap(\.field)
         fileId = (try? container.decodeIfPresent(String.self, forKey: .fileId))
             ?? (try? container.decodeIfPresent(Int.self, forKey: .fileId)).flatMap { $0.map(String.init) }
@@ -121,7 +130,7 @@ struct ServerDocDTO: Decodable {
 
     /// "제2조 아이디어 제안" → 2번 조항. 번호가 없으면 순서대로 매겨요.
     func articles() -> [RuleArticle] {
-        sections.enumerated().map { index, section in section.toArticle(fallbackNumber: index + 1) }
+        sections.enumerated().map { index, section in section.toArticle(fallbackNumber: index + 1, isRule: isRule) }
     }
 
     func toTemplate() -> LibraryTemplate {
@@ -143,25 +152,48 @@ struct ServerDocSectionDTO: Decodable {
     let revised: Bool
     let lines: [ServerDocLineDTO]
 
-    private enum CodingKeys: String, CodingKey { case title, revised, lines }
+    private enum CodingKeys: String, CodingKey { case title, revised, lines, body, text }
+
+    init(title: String, text: String) {
+        self.title = title
+        revised = false
+        lines = Self.lines(text)
+    }
+
+    private static func lines(_ text: String) -> [ServerDocLineDTO] {
+        text.split(separator: "\n").map { ServerDocLineDTO(text: String($0)) }
+    }
 
     init(from decoder: Decoder) throws {
+        if let plain = try? decoder.singleValueContainer().decode(String.self) {
+            title = ""
+            revised = false
+            lines = Self.lines(plain)
+            return
+        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? ""
         revised = (try? container.decodeIfPresent(Bool.self, forKey: .revised)) ?? false
-        lines = (try? container.decodeIfPresent([ServerDocLineDTO].self, forKey: .lines)) ?? []
+        if let decoded = (try? container.decodeIfPresent([ServerDocLineDTO].self, forKey: .lines)) ?? nil {
+            lines = decoded
+        } else {
+            let text = (try? container.decodeIfPresent(String.self, forKey: .body))
+                ?? (try? container.decodeIfPresent(String.self, forKey: .text))
+            lines = Self.lines(text ?? "")
+        }
     }
 
     var body: String { lines.map(\.current).joined(separator: "\n") }
     var previousBody: String { lines.map(\.previous).joined(separator: "\n") }
     var highlight: String? { lines.lazy.compactMap(\.highlight).first }
 
-    func toArticle(fallbackNumber: Int) -> RuleArticle {
-        let (number, name) = Self.split(title)
+    /// 규칙이 아닌 문서는 제목을 그대로 두고 순서로만 번호를 매겨요.
+    func toArticle(fallbackNumber: Int, isRule: Bool = true) -> RuleArticle {
+        let (number, name) = isRule ? Self.split(title) : (nil, title)
         let changed = highlight
         return RuleArticle(
             number: number ?? fallbackNumber,
-            title: name,
+            title: name.isEmpty ? "\(fallbackNumber)" : name,
             body: body,
             isRevised: revised || changed != nil,
             changeNote: changed,
@@ -189,6 +221,13 @@ struct ServerDocLineDTO: Decodable {
     let after: String?
 
     private enum CodingKeys: String, CodingKey { case text, was, now, after }
+
+    init(text: String) {
+        self.text = text
+        was = nil
+        now = nil
+        after = nil
+    }
 
     init(from decoder: Decoder) throws {
         if let plain = try? decoder.singleValueContainer().decode(String.self) {

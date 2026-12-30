@@ -63,8 +63,7 @@ extension SearchHit {
         // 문서는 서버 slug 그대로 열어요.
         if category == .documents {
             let slug = documentSlug ?? serverId
-            if isRule { return .ruleDetail(id: slug) }
-            return documentType?.uppercased() == "TEMPLATE" ? .templateDetail(id: slug) : .comingSoon(title: title)
+            return documentType?.uppercased() == "TEMPLATE" ? .templateDetail(id: slug) : .ruleDetail(id: slug)
         }
         // 팀원은 숫자 계정 id · 조직도 id("member-02") 둘 다 상세로 열려요.
         if category == .people { return .memberDetail(id: serverId) }

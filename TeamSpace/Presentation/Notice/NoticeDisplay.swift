@@ -53,12 +53,11 @@ extension NoticeLinkedDocument {
     /// "문서함 · FINANCE"
     var caption: String { "문서함 · \(category.rawValue)" }
 
-    /// 규칙은 09-2, 템플릿은 06-3, 나머지는 준비 중 화면
+    /// 템플릿은 06-3, 나머지 문서는 09-2
     var route: AppRoute {
         switch category {
-        case .rule: return .ruleDetail(id: String(id))
         case .template: return .templateDetail(id: String(id))
-        default: return .comingSoon(title: title)
+        case .rule, .finance, .guide, .unknown: return .ruleDetail(id: String(id))
         }
     }
 }
