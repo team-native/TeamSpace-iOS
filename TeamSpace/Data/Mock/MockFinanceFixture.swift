@@ -103,6 +103,26 @@ enum MockFinanceFixture {
         ])
     }
 
+    /// GET /finance/daily-income?from&to — 입금 완료 수금 + 은행 입금(10/15 1,000,000), 빈 날은 0원
+    static func dailyIncome(query: [String: String], store: MockReceiptStore? = nil, calendar: Calendar = .current) -> String {
+        guard let from = query["from"], let to = query["to"], let year = Int(from.prefix(4)) else { return #"{"items":[]}"# }
+        let base = receipts.map { receiptJSON($0, year: year, withId: true) }
+        var rows = (store?.merge(base) ?? base)
+            .filter { $0["status"] as? String == "입금 완료" }
+            .map { (String(($0["date"] as? String ?? "").prefix(10)), $0["amount"] as? Int ?? 0) }
+        rows.append(("\(year)-10-15", 1_000_000))
+        let sums = Dictionary(rows, uniquingKeysWith: +)
+        var items: [[String: Any]] = []
+        var day = ServerTodoDTO.date(fromDay: from)
+        while let current = day, items.count < 366 {
+            let key = PayoutDay.string(current)
+            guard key <= to else { break }
+            items.append(["date": key, "amount": sums[key] ?? 0])
+            day = calendar.date(byAdding: .day, value: 1, to: current)
+        }
+        return json(["items": items])
+    }
+
     /// GET /finance/contracts/{project} — 프런트 `CONTRACTS[project]` 형식. iOS 앱 프로토타입만 등록돼 있어요.
     static func contract(project: String, now: Date = Date(), calendar: Calendar = .current) -> String? {
         guard project == "iOS 앱 프로토타입" else { return nil }

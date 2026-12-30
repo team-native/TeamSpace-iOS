@@ -213,6 +213,24 @@ struct ServerReceiptPageDTO: Decodable {
     }
 }
 
+/// GET /finance/daily-income — `{ items: [{ date: "2026-12-30", amount }] }`
+struct ServerDailyIncomeDTO: Decodable {
+    let items: [Item]
+
+    struct Item: Decodable {
+        let date: String
+        let amount: Int
+
+        private enum CodingKeys: String, CodingKey { case date, amount }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            date = try container.decode(String.self, forKey: .date)
+            amount = container.money(.amount)
+        }
+    }
+}
+
 /// GET /finance/contracts/{project} — 프런트 `CONTRACTS[project]`
 /// `{ pm, signed, total, collected, step, stepDates, staff, split, next, file }`
 struct ServerContractDTO: Decodable {

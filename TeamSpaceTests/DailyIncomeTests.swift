@@ -1,7 +1,7 @@
 import XCTest
 @testable import TeamSpace
 
-/// 02-1 홈 일별 수금 (웹 #161) — /finance/receipts 의 입금 완료만 날짜별로 더해요.
+/// 02-1 홈 일별 수금 (웹 #161) — /finance/daily-income 이 입금 완료 수금과 은행 입금을 날짜별로 더해 줘요.
 @MainActor
 final class DailyIncomeTests: XCTestCase {
     private func makeClient(isFA: Bool = true) -> (APIClient, InMemoryTokenStorage) {
@@ -15,14 +15,14 @@ final class DailyIncomeTests: XCTestCase {
         return Calendar.current.date(from: DateComponents(year: year, month: month, day: day))!
     }
 
-    func testSumsCollectedReceiptsPerDay() async throws {
+    func testIncludesReceiptsAndBankDepositsPerDay() async throws {
         let repository = FinanceRepositoryImpl(client: makeClient().0)
-        // Mock 수금: 10/12 2,800,000 · 10/18 3,600,000 (입금 완료), 10/29 2,500,000 (입금 대기)
+        // Mock 수금: 10/12 2,800,000 · 10/18 3,600,000 (입금 완료), 10/29 2,500,000 (입금 대기) · 은행 입금 10/15 1,000,000
         let rows = try await repository.fetchDailyIncome(days: 7, endingAt: day(10, 18))
         XCTAssertEqual(rows.count, 7)
         XCTAssertEqual(rows.first?.day, day(10, 12))
         XCTAssertEqual(rows.last?.day, day(10, 18))
-        XCTAssertEqual(rows.map(\.income), [2_800_000, 0, 0, 0, 0, 0, 3_600_000], "빈 날은 0원")
+        XCTAssertEqual(rows.map(\.income), [2_800_000, 0, 0, 1_000_000, 0, 0, 3_600_000], "빈 날은 0원")
     }
 
     func testPendingAndOutOfRangeAreIgnored() async throws {

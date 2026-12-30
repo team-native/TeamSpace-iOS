@@ -1,6 +1,6 @@
 import Foundation
 
-/// 재무 저장소 — TeamSpace-backend `/finance/summary` · `/finance/receipts` · `/finance/contracts/{project}`
+/// 재무 저장소 — TeamSpace-backend `/finance/summary` · `/finance/receipts` · `/finance/daily-income` · `/finance/contracts/{project}`
 /// 요약(`/finance/summary`)은 모든 멤버가, 수금 · 계약은 재정 권한(Admin · FA · Leader)만 볼 수 있어요. (없으면 403)
 final class FinanceRepositoryImpl: FinanceRepository, @unchecked Sendable {
     private let client: APIClient
@@ -30,17 +30,17 @@ final class FinanceRepositoryImpl: FinanceRepository, @unchecked Sendable {
         }
     }
 
-    /// 웹 `fetchDailyIncome` 과 같이 기간 밖 · 입금 대기는 빼고 날짜별로 더해요.
+    /// GET /finance/daily-income?from&to — 입금 완료 수금과 은행 입금을 서버가 날짜별로 더해요. 응답에 없는 날은 0원.
     func fetchDailyIncome(days: Int, endingAt day: Date) async throws -> [DailyIncome] {
         let end = calendar.startOfDay(for: day)
         let range: [Date] = (0..<max(days, 1)).compactMap { calendar.date(byAdding: .day, value: $0 - (max(days, 1) - 1), to: end) }
         guard let first = range.first, let last = range.last else { return [] }
-        let items = try await fetchReceipts(from: dayText(first), to: dayText(last), maxPages: 10).items
-        var sums = Dictionary(uniqueKeysWithValues: range.map { (dayText($0), 0) })
-        for receipt in items where receipt.isCollected {
-            let key = String(receipt.date.prefix(10))
-            if let current = sums[key] { sums[key] = current + receipt.amount }
-        }
+        let query = [URLQueryItem(name: "from", value: dayText(first)), URLQueryItem(name: "to", value: dayText(last))]
+        let response = try await request(
+            Endpoint(method: .get, path: "finance/daily-income", queryItems: query),
+            as: ServerDailyIncomeDTO.self
+        )
+        let sums = Dictionary(response.items.map { (String($0.date.prefix(10)), $0.amount) }, uniquingKeysWith: +)
         return range.map { DailyIncome(day: $0, income: sums[dayText($0)] ?? 0) }
     }
 
@@ -126,21 +126,15 @@ final class FinanceRepositoryImpl: FinanceRepository, @unchecked Sendable {
 
     /// GET /finance/receipts?from=YYYY-01-01&to=YYYY-12-31 — 100건씩, 최대 5페이지. 합계는 첫 페이지 값.
     private func fetchReceipts(year: Int?) async throws -> (items: [ServerReceiptDTO], totals: ServerReceiptPageDTO.Totals?) {
-        try await fetchReceipts(
-            from: year.map { String(format: "%04d-01-01", $0) },
-            to: year.map { String(format: "%04d-12-31", $0) },
-            maxPages: 5
-        )
-    }
-
-    private func fetchReceipts(from: String?, to: String?, maxPages: Int) async throws -> (items: [ServerReceiptDTO], totals: ServerReceiptPageDTO.Totals?) {
         var items: [ServerReceiptDTO] = []
         var totals: ServerReceiptPageDTO.Totals?
         var cursor: String?
-        for _ in 0..<maxPages {
+        for _ in 0..<5 {
             var query = [URLQueryItem(name: "limit", value: "100")]
-            if let from { query.append(URLQueryItem(name: "from", value: from)) }
-            if let to { query.append(URLQueryItem(name: "to", value: to)) }
+            if let year {
+                query.append(URLQueryItem(name: "from", value: String(format: "%04d-01-01", year)))
+                query.append(URLQueryItem(name: "to", value: String(format: "%04d-12-31", year)))
+            }
             if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
             let page = try await request(Endpoint(method: .get, path: "finance/receipts", queryItems: query), as: ServerReceiptPageDTO.self)
             items += page.items
