@@ -25,7 +25,8 @@ final class FinanceViewModelTests: XCTestCase {
         await viewModel.load()
 
         let overview = try XCTUnwrap(viewModel.state.value)
-        XCTAssertEqual(overview.collectedAmount, 7_260_000, "summary.monthlyRevenue")
+        XCTAssertEqual(overview.collectedAmount, 23_000_000, "summary.externalReceipts (웹과 같음)")
+        XCTAssertEqual(overview.income.amount, 7_260_000, "이번 달 들어온 돈은 summary.monthlyRevenue")
         XCTAssertEqual(overview.expense.amount, 3_480_000, "summary.monthlyExpense")
         XCTAssertEqual(overview.pools.map(\.kind), [.operation, .reserve], "배당풀은 운영풀에 합쳐요")
         XCTAssertEqual(overview.pools.map(\.amount), [6_230_000, 2_670_000])
@@ -43,7 +44,7 @@ final class FinanceViewModelTests: XCTestCase {
         await viewModel.selectMonth(previous)
 
         XCTAssertFalse(viewModel.isPeriodPickerPresented)
-        XCTAssertEqual(viewModel.state.value?.collectedAmount, 6_050_000, "지난 달은 서버 flow 의 수입")
+        XCTAssertEqual(viewModel.state.value?.income.amount, 6_050_000, "지난 달은 서버 flow 의 수입")
     }
 
     func testPermissionNoticeByRole() {
