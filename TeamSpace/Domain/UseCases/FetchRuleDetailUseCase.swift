@@ -17,7 +17,8 @@ struct FetchRuleDetailUseCase {
             revisions: detail.revisions.sorted { $0.revisedAt > $1.revisedAt },
             summaryText: detail.summaryText,
             categoryText: detail.categoryText,
-            documentType: detail.documentType
+            documentType: detail.documentType,
+            file: detail.file
         )
     }
 }

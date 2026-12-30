@@ -63,6 +63,35 @@ final class LibraryTests: XCTestCase {
         XCTAssertFalse(detail.articles.isEmpty)
     }
 
+    func testAttachExcelKeepsDocumentAndOpens() async throws {
+        let viewModel = makeContainer().makeRuleDetailViewModel(ruleId: "outsourcing-guide")
+        await viewModel.load()
+        let before = try XCTUnwrap(viewModel.detail)
+        XCTAssertNil(before.file)
+
+        await viewModel.attachFile(name: "예산안.xlsx", data: Data("sheet".utf8))
+
+        XCTAssertNil(viewModel.errorMessage)
+        let after = try XCTUnwrap(viewModel.detail)
+        XCTAssertEqual(after.file?.name, "예산안.xlsx")
+        XCTAssertEqual(after.documentType, .guide, "종류는 그대로")
+        XCTAssertEqual(after.articles, before.articles, "본문은 그대로")
+        XCTAssertEqual(after.rule.effectiveAt, before.rule.effectiveAt, "시행일은 그대로")
+        XCTAssertEqual(after.revisions.first?.summary, "원본 파일 추가")
+
+        let downloader = try XCTUnwrap(viewModel.attachmentDownloader)
+        await downloader.open(try XCTUnwrap(after.file))
+        XCTAssertEqual(downloader.previewURL?.lastPathComponent, "예산안.xlsx")
+    }
+
+    func testAttachTooLargeFileShowsMessage() async throws {
+        let viewModel = makeContainer().makeRuleDetailViewModel(ruleId: "outsourcing-guide")
+        await viewModel.load()
+        await viewModel.attachFile(name: "큰파일.xlsx", data: Data(count: UploadFileUseCase.maxBytes + 1))
+        XCTAssertEqual(viewModel.errorMessage, "10MB 이하 파일만 올릴 수 있어요.")
+        XCTAssertNil(viewModel.detail?.file)
+    }
+
     func testGuideBodyFallbacksMatchWeb() throws {
         func articles(_ fields: String) throws -> [RuleArticle] {
             let json = Data(#"{"slug":"b","type":"GUIDE","title":"예산안","copy":"요약",\#(fields)}"#.utf8)

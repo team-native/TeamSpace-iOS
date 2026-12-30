@@ -9,7 +9,7 @@ struct RuleDetailView: View {
     @State private var isShowingRevisions = false
     @Environment(\.dismiss) private var dismiss
 
-    /// Admin — 규칙 개정 버튼
+    /// Admin — 규칙 개정 · 원본 파일 올리기
     private let canEdit: Bool
 
     init(viewModel: RuleDetailViewModel, canEdit: Bool = false, onNavigate: @escaping (AppRoute) -> Void) {
@@ -81,6 +81,9 @@ struct RuleDetailView: View {
             ErrorStateView(message: error.userMessage, title: "내용을 불러오지 못했어요") { Task { await viewModel.load() } }
         case .loaded(let detail):
             RuleDetailHeader(rule: detail.rule, documentType: detail.documentType, isRule: detail.isRule, onShowRevisions: { isShowingRevisions = true })
+            if detail.file != nil || canEdit {
+                DocumentFileSection(viewModel: viewModel, file: detail.file, canUpload: canEdit)
+            }
             RuleArticleChips(articles: detail.articles, isRule: detail.isRule) { number in
                 withAnimation { proxy.scrollTo(number, anchor: .top) }
             }

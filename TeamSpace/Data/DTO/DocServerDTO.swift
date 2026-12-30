@@ -58,11 +58,11 @@ struct ServerDocDTO: Decodable {
             ?? (try? container.decodeIfPresent(Int.self, forKey: .size))
     }
 
-    /// 원본 파일 — 이름이 없으면 템플릿 제목으로 받아요.
-    var templateFile: FileAttachment? {
+    /// 원본 파일 — 이름이 없으면 문서 제목으로 받아요.
+    var originalFile: FileAttachment? {
         guard let id = FileAttachment.uploadId(id: fileId, url: downloadUrl) else { return nil }
         let name = fileName.flatMap { $0.isEmpty ? nil : $0 } ?? title
-        return FileAttachment(name: name, sizeText: fileSize.map(FileAttachment.sizeText) ?? "원본 양식 파일", fileId: id)
+        return FileAttachment(name: name, sizeText: fileSize.map(FileAttachment.sizeText) ?? (libraryCategory == .template ? "원본 양식 파일" : "원본 파일"), fileId: id)
     }
 
     var libraryCategory: LibraryCategory {
@@ -141,7 +141,7 @@ struct ServerDocDTO: Decodable {
             fields: fields,
             monthlyUsageCount: 0,
             formKind: TemplateFormKind(title: title),
-            file: templateFile
+            file: originalFile
         )
     }
 }
@@ -333,6 +333,18 @@ final class RuleAcknowledgementStore: @unchecked Sendable {
     func clear(_ slug: String) {
         defaults.removeObject(forKey: Self.keyPrefix + slug)
     }
+}
+
+/// POST /admin/docs — 원본 파일만 붙이는 개정. 보내지 않은 본문 · 종류는 서버가 그대로 둬요.
+struct ServerDocFileRequestDTO: Codable, Equatable {
+    let slug: String
+    let title: String
+    let effective: String?
+    let fileId: String
+    let fileName: String
+    let fileSize: Int
+    let note: String
+    let notify: Bool
 }
 
 /// POST /admin/docs 요청 — 같은 slug 가 있으면 개정, 없으면 등록이에요.

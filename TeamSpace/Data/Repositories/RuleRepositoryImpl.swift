@@ -40,13 +40,25 @@ final class RuleRepositoryImpl: RuleRepository, @unchecked Sendable {
             revisions: revisions,
             summaryText: doc.copy ?? "",
             categoryText: doc.category ?? "",
-            documentType: doc.libraryCategory
+            documentType: doc.libraryCategory,
+            file: doc.originalFile
         )
     }
 
     func saveRule(_ draft: RuleDraft, slug: String) async throws -> String {
         let body = ServerDocWriteRequestDTO(draft, slug: slug)
         return try await loader.request(Endpoint(method: .post, path: "admin/docs", body: body), as: ServerDocSavedDTO.self).slug
+    }
+
+    func attachFile(_ file: FileAttachment, size: Int, to slug: String) async throws {
+        guard let fileId = file.fileId else { throw AppError.invalidInput("올린 파일을 찾지 못했어요.") }
+        // 서버는 시행일을 보내지 않으면 지워서, 지금 문서의 값을 그대로 다시 보내요.
+        let doc = try await loader.request(Endpoint(method: .get, path: DocPageLoader.path(slug)), as: ServerDocDTO.self)
+        let body = ServerDocFileRequestDTO(
+            slug: slug, title: doc.title, effective: doc.effective, fileId: fileId, fileName: file.name, fileSize: size,
+            note: doc.originalFile == nil ? "원본 파일 추가" : "원본 파일 변경", notify: false
+        )
+        _ = try await loader.request(Endpoint(method: .post, path: "admin/docs", body: body), as: ServerDocSavedDTO.self)
     }
 
     /// 서버 규정은 읽음 API 가 없어 이 기기에만 기억해요.

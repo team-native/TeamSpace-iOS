@@ -435,6 +435,9 @@ struct MockTransport: HTTPTransport {
             return try respond(request, status: 200, json: json)
         }
         if components == ["admin", "docs"], request.httpMethod == "POST" {
+            if let body = request.httpBody, let dto = try? JSONDecoder().decode(ServerDocFileRequestDTO.self, from: body) {
+                return try respond(request, status: 200, json: docStore.attachFile(dto, who: "관리자"))
+            }
             guard let body = request.httpBody, let dto = try? JSONDecoder().decode(ServerDocWriteRequestDTO.self, from: body),
                   !dto.slug.isEmpty, !dto.title.isEmpty
             else { return try respond(request, status: 400, json: #"{"detail":"문서 slug와 제목은 필수입니다."}"#) }

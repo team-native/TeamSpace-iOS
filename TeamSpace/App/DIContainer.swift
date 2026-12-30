@@ -849,7 +849,12 @@ extension DIContainer {
         RuleDetailViewModel(
             ruleId: ruleId,
             fetchRuleDetailUseCase: fetchRuleDetailUseCase,
-            acknowledgeRuleUseCase: acknowledgeRuleUseCase
+            acknowledgeRuleUseCase: acknowledgeRuleUseCase,
+            attachDocumentFileUseCase: AttachDocumentFileUseCase(
+                uploadFileUseCase: UploadFileUseCase(uploadRepository: uploadRepository),
+                ruleRepository: ruleRepository
+            ),
+            attachmentDownloader: makeAttachmentDownloadViewModel()
         )
     }
 
